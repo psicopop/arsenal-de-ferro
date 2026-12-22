@@ -1,0 +1,40 @@
+# Arsenal de Ferro
+
+Duelo de robôs em 2D, no estilo dos jogos de Super Nintendo, em que você monta as armas do seu robô. Versão de teste.
+
+![Uma luta em tela dividida](docs/luta.png)
+
+## Baixar e jogar (Windows)
+
+1. Baixe o `.zip` na [página de versões](https://github.com/psicopop/arsenal-de-ferro/releases/latest).
+2. Extraia tudo numa pasta e abra `Arsenal de Ferro.exe`. Não precisa instalar nada.
+
+O Windows pode avisar que não conhece o programa, porque o jogo ainda não tem assinatura digital. Para continuar, clique em **Mais informações** e depois em **Executar assim mesmo**.
+
+Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Ainda não há modo pela internet.
+
+| | Jogador 1 | Jogador 2 |
+|---|---|---|
+| Mover e mirar | W A S D | Setas |
+| Pulo e jato | Espaço | M |
+| Armas | F G H R | J K L U |
+| Travar a mira | Q | N |
+| Sair ou entrar no robô | T | I |
+
+Controles de videogame também funcionam, e tudo pode ser trocado no menu **Controles**.
+
+## O que tem
+
+- 5 robôs: padrão, tanque, aranha, esfera e aéreo
+- 11 armas, 4 fases e 3 níveis de robô adversário
+- Braços que caem, paredes que quebram e piloto que sai de um robô e entra em outro
+
+## Conte o que achou
+
+[Escreva aqui](https://github.com/psicopop/arsenal-de-ferro/issues/new/choose) (precisa de conta no GitHub) ou mande uma mensagem para quem te enviou o jogo. O que mais ajuda: o que foi divertido, o que irritou e se alguma arma parece forte ou fraca demais.
+
+## Mexer no jogo
+
+Feito no [Godot 4.8](https://godotengine.org). O guia dos arquivos está em [LEIA-ME.md](LEIA-ME.md).
+
+Músicas, sons, cenários e explosões são de outros autores e de uso livre: veja os créditos de [áudio](audio/CREDITOS.txt) e de [arte](arte/fases/CREDITOS.txt).

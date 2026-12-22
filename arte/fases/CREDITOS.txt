@@ -1,0 +1,6 @@
+Cenarios (ind_*, city_*, city2_*), explosoes (exp*) e as beiradas de blocos_city2:
+Luis Zuno (@ansimuz), ansimuz.com. CC0 / uso livre.
+https://opengameart.org/content/industrial-parallax-background
+https://opengameart.org/content/warped-city
+https://opengameart.org/content/warped-city-2
+https://opengameart.org/content/animated-explosions

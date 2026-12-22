@@ -1,0 +1,29 @@
+ARSENAL DE FERRO - versão de teste
+
+COMO ABRIR
+1. Extraia o .zip inteiro numa pasta.
+2. Abra "Arsenal de Ferro.exe".
+O Windows pode mostrar "O Windows protegeu o computador", porque o jogo ainda
+não tem assinatura digital. Só continue se você baixou pela página oficial do
+projeto: clique em "Mais informações" e depois em "Executar assim mesmo".
+
+MODOS
+1 jogador contra o robô, ou 2 jogadores no mesmo computador (tela dividida).
+Ainda não dá para jogar pela internet.
+
+TECLAS                  JOGADOR 1      JOGADOR 2
+Mover e mirar           W A S D        Setas
+Pulo e jato             Espaço         M
+Armas                   F G H R        J K L U
+Travar a mira           Q              N
+Sair/entrar no robô     T              I
+Controles de videogame também funcionam. Tudo pode ser trocado em CONTROLES.
+
+DICAS
+- Na garagem, escolha o robô e as quatro peças sem passar de 100 pontos.
+- Fora do robô, um único tiro mata. Corra para um robô vazio.
+- Se perder um braço, fique em cima de uma arma caída e segure para baixo.
+
+CONTE O QUE ACHOU
+https://github.com/psicopop/arsenal-de-ferro/issues/new/choose
+Ou mande uma mensagem para quem te enviou o jogo.

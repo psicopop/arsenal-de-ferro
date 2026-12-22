@@ -1,0 +1,27 @@
+name: Contar o que achei
+description: Opinião, problema ou ideia depois de jogar
+body:
+  - type: textarea
+    id: opiniao
+    attributes:
+      label: O que você achou?
+      description: O que foi divertido, o que irritou, o que ficou confuso.
+    validations: {required: true}
+  - type: textarea
+    id: problema
+    attributes:
+      label: Algo deu errado?
+      description: O que você estava fazendo e o que aconteceu. Uma foto da tela ajuda.
+  - type: input
+    id: montagem
+    attributes:
+      label: Robô e armas que você mais usou
+  - type: dropdown
+    id: bot
+    attributes:
+      label: Contra o robô, em qual nível jogou?
+      options: [Só joguei com outra pessoa, Recruta, Veterano, Ás]
+  - type: input
+    id: versao
+    attributes:
+      label: Versão (aparece no canto do menu)

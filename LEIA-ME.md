@@ -1,0 +1,23 @@
+# Arsenal de Ferro (protótipo)
+
+Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat` (F5 roda o jogo).
+
+- `sim/armas.gd`: custo, peso, dano e recarga de cada arma. Comece por aqui para balancear.
+- `sim/chassis.gd`: vida, peso máximo e movimento de cada tipo de robô.
+- `sim/fases.gd`: desenho das arenas. Para criar uma fase, copie um item da lista.
+- `sim/simulacao.gd`: regras da luta.
+- `sim/robo.gd`: adversário e seus três níveis (`NIVEIS`). `sim/rotas.gd`: caminhos que cada chassi consegue fazer.
+- `visual/`: desenho, letras e som. `arte/`: peças em PNG, que podem ser redesenhadas à mão.
+- `visual/controles.gd`: teclas e botões padrão. As escolhas do jogador ficam salvas fora do projeto.
+- `arte/fases/`: cenários e explosões de Luis Zuno (@ansimuz), de uso livre. Fontes em `CREDITOS.txt`.
+- `visual/som.gd`: qual som e qual música toca em cada momento. `audio/`: arquivos e `CREDITOS.txt`.
+- `visual/opcoes.gd`: volumes, vibração, tremor e tela cheia.
+- `ferramentas/gerar_arte.gd`: recria os PNGs. **Sobrescreve** o que estiver em `arte/`; com nomes no fim (`-- laser gancho`), só essas peças.
+- `testes/`: regras e equilíbrio (`testar.gd`), dois jogadores no teclado (`teclado.gd`) ritmo por chassi (`ritmo.gd`), bots por fase e nível (`bots.gd`) volume dos arquivos e da mistura (`volume.gd`, `mistura.gd`) e capturas de tela (`captura.gd`, `vitrine.gd`).
+
+## Gerar uma versão para enviar
+
+1. Mude `config/version` em `project.godot`.
+2. Coloque `windows_release_x86_64.exe`, do pacote oficial de exportação do Godot 4.8, em `ferramentas/modelos/` (essa pasta não vai para o GitHub).
+3. `godot --headless --path . --export-release Windows versoes/ArsenalDeFerro.exe`
+4. Junte no `.zip`: o jogo, `docs/COMO-JOGAR.txt`, os créditos e as licenças do Godot (`ferramentas/licencas.gd`).
