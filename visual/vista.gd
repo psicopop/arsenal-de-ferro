@@ -1,6 +1,6 @@
 class_name Vista extends Node2D
-## Desenha a luta do ponto de vista de um jogador (640x180).
-const TELA := Vector2(640, 180)
+## Desenha a luta do ponto de vista de um jogador (640x180; na luta online, a tela inteira).
+var tela := Vector2(640, 180)
 const U := 256.0
 const SUBSOLO := 45       # linha onde o fundo escurece
 var sim: Simulacao
@@ -31,7 +31,7 @@ static func _bordas(nome: String) -> Array:
 		_borda[nome] = [img.get_pixel(1, 0), img.get_pixel(img.get_width() / 2, img.get_height() - 1)]
 	return _borda[nome]
 
-static func fundo(ci: CanvasItem, tema: String, c: Vector2, area: Rect2) -> void:
+static func fundo(ci: CanvasItem, tema: String, c: Vector2, area: Rect2, baixo := 0.0) -> void:
 	# o fundo desliza sempre o mesmo tanto (364 px de camera), qualquer que seja a altura da arena
 	var curso := Simulacao.ALT * 16 - 180.0
 	var desce := (curso - c.y) * 364 / curso
@@ -40,7 +40,7 @@ static func fundo(ci: CanvasItem, tema: String, c: Vector2, area: Rect2) -> void
 		var tx := DesenhoMecha.tex(f[0])
 		var t := tx.get_size()
 		var cor := Color(f[4], f[4], f[4])
-		var y := roundf(f[3] - t.y + desce * f[2]) + area.position.y
+		var y := roundf(f[3] - t.y + desce * f[2] + baixo) + area.position.y
 		var b := _bordas(f[0])
 		if k == 0 and y > area.position.y: ci.draw_rect(Rect2(area.position, Vector2(area.size.x, y - area.position.y)), b[0] * cor)
 		var x := area.position.x - fposmod(roundf(c.x * f[1]), t.x)
@@ -63,8 +63,8 @@ func iniciar(s: Simulacao) -> void:
 func _alvo() -> Vector2:
 	var m := sim.corpo(eu)
 	var v := Vector2(Simulacao.vetor(m.mira)) / U
-	var c := Vector2(m.x, m.y) / U + Vector2(0, -30) + v * Vector2(90, 40) - TELA / 2
-	return c.clamp(Vector2.ZERO, Vector2(Simulacao.LARG, Simulacao.ALT) * 16 - TELA)
+	var c := Vector2(m.x, m.y) / U + Vector2(0, -30) + v * Vector2(90, 40) - tela / 2
+	return c.clamp(Vector2.ZERO, Vector2(Simulacao.LARG, Simulacao.ALT) * 16 - tela)
 
 func _p(x: float, y: float, vx: float, vy: float, vida: int, cor: Color, tam := 2.0, g := .12) -> void:
 	if part.size() < 260: part.append([x, y, vx, vy, vida, vida, cor, tam, g])
@@ -84,7 +84,7 @@ func atualizar(eventos: Array) -> void:
 	for ev in eventos:
 		var x: float = ev[1] / U
 		var y: float = ev[2] / U
-		var perto := absf(x - cam.x - 320) < 420 and absf(y - cam.y - 90) < 220
+		var perto := absf(x - cam.x - 320) < 420 and absf(y - cam.y - tela.y / 2) < 130 + tela.y / 2
 		if not perto: continue
 		match ev[0]:
 			"explosao":
@@ -173,10 +173,10 @@ func atualizar(eventos: Array) -> void:
 func _draw() -> void:
 	if sim == null: return
 	var c := (cam + (empurrao + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * tremor) * float(Opcoes.v.tremor)).round()
-	fundo(self, Fases.TABELA[sim.e.fase].tema, c, Rect2(0, 0, 640, 180))
+	fundo(self, Fases.TABELA[sim.e.fase].tema, c + Vector2(0, tela.y - 180), Rect2(Vector2.ZERO, tela), tela.y - 180)
 	# subsolo mais escuro, para dar profundidade
 	var solo := maxf(0, SUBSOLO * 16 - c.y)
-	if solo < 180: draw_rect(Rect2(0, solo, 640, 180 - solo), Color(.02, .02, .05, .6))
+	if solo < tela.y: draw_rect(Rect2(0, solo, 640, tela.y - solo), Color(.02, .02, .05, .6))
 	_blocos(c)
 	for it in sim.e.itens:
 		var p := (Vector2(it.x, it.y) / U - c).round()
@@ -210,6 +210,7 @@ func _draw() -> void:
 		var q := (Vector2(a[3], a[4]) - c).round()
 		draw_texture_rect_region(DesenhoMecha.tex(a[0]), Rect2(q - Vector2.ONE * a[1] / 2, Vector2.ONE * a[1]), Rect2(a[5] / 4 * a[1], 0, a[1], a[1]))
 	for o in ondas:
+		if o[3] < 0: continue   # onda que ainda nao comecou
 		var k: float = o[3] / 14.0
 		draw_arc(Vector2(o[0], o[1]) - c, o[2] * sqrt(k), 0, TAU, 28, Color(1, .95, .75, (1 - k) * .8), maxf(1, 5 * (1 - k)))
 	# zona de perigo
@@ -217,12 +218,12 @@ func _draw() -> void:
 		var a: float = maxf(r[0] - c.x, 0)
 		var b: float = minf(r[1] - c.x, 640)
 		if b > a:
-			draw_rect(Rect2(a, 0, b - a, 180), Color(.9, .15, .1, .22 + .08 * sin(t * .15)))
-			draw_rect(Rect2(b - 2 if r[0] == 0.0 else a, 0, 2, 180), Color("ff6a4a"))
-	if clarao > 0: draw_rect(Rect2(0, 0, 640, 180), Color(1, .97, .88, clarao))
+			draw_rect(Rect2(a, 0, b - a, tela.y), Color(.9, .15, .1, .22 + .08 * sin(t * .15)))
+			draw_rect(Rect2(b - 2 if r[0] == 0.0 else a, 0, 2, tela.y), Color("ff6a4a"))
+	if clarao > 0: draw_rect(Rect2(Vector2.ZERO, tela), Color(1, .97, .88, clarao))
 	if dor > 0:
 		for k in 5:
-			draw_rect(Rect2(k * 3, k * 3, 640 - k * 6, 179 - k * 6), Color(.95, .12, .1, dor * (.6 - k * .11)), false, 3)
+			draw_rect(Rect2(k * 3, k * 3, 640 - k * 6, tela.y - 1 - k * 6), Color(.95, .12, .1, dor * (.6 - k * .11)), false, 3)
 	_painel(c)
 
 ## Teia enrolada no robo e garras do Tanque fincado
@@ -247,7 +248,7 @@ func _bloco(x: int, y: int) -> int:
 
 func _blocos(c: Vector2) -> void:
 	var tx := DesenhoMecha.tex("fases/blocos_" + Fases.TABELA[sim.e.fase].tema)
-	for y in range(maxi(0, int(c.y) / 16), mini(int(c.y) / 16 + 13, Simulacao.ALT)):
+	for y in range(maxi(0, int(c.y) / 16), mini(int(c.y) / 16 + int(tela.y) / 16 + 2, Simulacao.ALT)):
 		for x in range(maxi(0, int(c.x) / 16), mini(int(c.x) / 16 + 42, Simulacao.LARG)):
 			var b := _bloco(x, y)
 			if b == 0: continue
@@ -325,26 +326,28 @@ func _barra(p: Vector2, w: float, h: float, v: float, cor: Color) -> void:
 
 func _painel(c: Vector2) -> void:
 	var m := sim.corpo(eu)
+	var oy := tela.y - 180   # o painel fica sempre embaixo
 	var r := sim.corpo(1 - eu)
 	var pe := sim.a_pe(eu)
+	if oy > 0: draw_rect(Rect2(0, oy + 145, 640, 35), Color(.03, .03, .08, .6))
 	var vida: float = float(m.vida) / (Simulacao.VIDA_PILOTO if pe else m.vida_max)
-	if not pe: _barra(Vector2(8, 163), 110, 5, vida, Color("7ddc6a") if vida > .34 else Color("e0503c"))
-	_barra(Vector2(8, 171), 110, 3, m.energia / 1000.0, Color("e0503c") if m.pane and t / 5 % 2 else Color("6ac8ff"))
-	if m.pane: Letras.escrever(self, "SEM ENERGIA", Vector2(8, 137), Color("ff8a6a"))
+	if not pe: _barra(Vector2(8, oy + 163), 110, 5, vida, Color("7ddc6a") if vida > .34 else Color("e0503c"))
+	_barra(Vector2(8, oy + 171), 110, 3, m.energia / 1000.0, Color("e0503c") if m.pane and t / 5 % 2 else Color("6ac8ff"))
+	if m.pane: Letras.escrever(self, "SEM ENERGIA", Vector2(8, oy + 137), Color("ff8a6a"))
 	if pe:
-		Letras.escrever(self, "A PÉ: UM TIRO MATA! ENTRE EM UM ROBÔ VAZIO", Vector2(136, 162), Color("7dffd0"))
+		Letras.escrever(self, "A PÉ: UM TIRO MATA! ENTRE EM UM ROBÔ VAZIO", Vector2(136, oy + 162), Color("7dffd0"))
 		if sim.vazio_perto(eu) >= 0: Letras.escrever(self, "%s: ENTRAR" % rotulo, Vector2(m.x, m.y) / U - c + Vector2(0, -34), Color("ffef9a"), 1, 1)
 	else:
 		_armas(m)
 		# habilidade: verde = pronta; barra = recarregando
 		var h: Dictionary = Chassis.TABELA[m.ch].esp
 		var pode: bool = m.esp == 0 and not m.pane and m.energia >= int(h.energia)
-		Letras.escrever(self, "%s: %s" % [rotulo_esp, h.nome], Vector2(8, 149), Color("ffd24a") if m.esp_t > 0 else (Color("7dffd0") if pode else Color("777b90")))
-		if m.esp > 0: _barra(Vector2(8, 159), 60, 1, 1.0 - float(m.esp) / int(h.recarga), Color("7dffd0"))
+		Letras.escrever(self, "%s: %s" % [rotulo_esp, h.nome], Vector2(8, oy + 149), Color("ffd24a") if m.esp_t > 0 else (Color("7dffd0") if pode else Color("777b90")))
+		if m.esp > 0: _barra(Vector2(8, oy + 159), 60, 1, 1.0 - float(m.esp) / int(h.recarga), Color("7dffd0"))
 	# seta para o rival fora da tela
 	var q := Vector2(r.x, r.y) / U + Vector2(0, -28) - c
-	if r.vida > 0 and not Rect2(0, 0, 640, 180).has_point(q):
-		var b := q.clamp(Vector2(12, 14), Vector2(628, 148))
+	if r.vida > 0 and not Rect2(Vector2.ZERO, tela).has_point(q):
+		var b := q.clamp(Vector2(12, 14), Vector2(628, oy + 148))
 		var d := (q - b).normalized()
 		draw_colored_polygon(PackedVector2Array([b + d * 8, b + d.orthogonal() * 5, b - d.orthogonal() * 5]), Color("ffd24a"))
 		# distancia em metros: 1 bloco = 1 m
@@ -359,6 +362,7 @@ func _painel(c: Vector2) -> void:
 				break
 
 func _armas(m: Dictionary) -> void:
+	var oy := tela.y - 180
 	for s in 4:
 		var x := 136 + s * 126
 		var a: Dictionary = m.armas[s]
@@ -371,6 +375,6 @@ func _armas(m: Dictionary) -> void:
 		elif a.mun >= 0:
 			txt += " %d" % a.mun
 			if a.mun == 0: cor = Color("e0503c")
-		Letras.escrever(self, txt, Vector2(x, 162), cor)
+		Letras.escrever(self, txt, Vector2(x, oy + 162), cor)
 		if a.id != "" and m.rec[s] > 0:
-			_barra(Vector2(x, 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, int(Armas.TABELA[a.id].recarga)), Color("ffd24a"))
+			_barra(Vector2(x, oy + 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, int(Armas.TABELA[a.id].recarga)), Color("ffd24a"))

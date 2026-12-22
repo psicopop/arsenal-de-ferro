@@ -15,7 +15,7 @@ Duelo de robôs em 2D, no estilo dos jogos de Super Nintendo, em que você monta
 
 O Windows pode avisar que não conhece o programa, porque o jogo ainda não tem assinatura digital. Para continuar, clique em **Mais informações** e depois em **Executar assim mesmo**.
 
-Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Ainda não há modo pela internet.
+Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Na versão do navegador também dá para lutar **pela internet**: em "Jogar online", crie uma sala e mande o link a um amigo, ou procure um adversário. A conexão costuma ser direta entre os dois computadores, então um recebe o endereço de internet (IP) do outro.
 
 | | Jogador 1 | Jogador 2 |
 |---|---|---|
