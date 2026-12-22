@@ -48,6 +48,13 @@ func _roteiro() -> void:
 	await toque(KEY_S)
 	await toque(KEY_S)
 	await toque(KEY_ENTER)
+	ok(j.estado == 12 and j.lin == 0, "menu abre o como jogar")
+	await toque(KEY_D)
+	await toque(KEY_RIGHT)
+	ok(j.lin == 2, "vira as paginas")
+	await toque(KEY_ESCAPE)
+	await toque(KEY_S)
+	await toque(KEY_ENTER)
 	ok(j.estado == 7, "menu abre os controles")
 	await toque(KEY_ENTER)
 	await toque(KEY_Z)
@@ -93,7 +100,7 @@ func _roteiro() -> void:
 	ok(Opcoes.v.musica == 0 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "volume zero silencia")
 	await toque(KEY_ESCAPE)
 	ok(j.som.tocando == "menu", "musica do menu")
-	for k in 3: await toque(KEY_W)
+	for k in 4: await toque(KEY_W)
 	await toque(KEY_SPACE)
 	await toque(KEY_UP)
 	ok(j.estado == 6 and Opcoes.v.dificuldade == 2, "escolhe a dificuldade do robo")
@@ -103,6 +110,8 @@ func _roteiro() -> void:
 	await toque(KEY_S)
 	await toque(KEY_SPACE)
 	ok(j.estado == 6, "jogar abre a escolha de fase")
+	ok(j.fase == Fases.TABELA.size(), "fase aleatoria e o padrao")
+	await toque(KEY_D)
 	await toque(KEY_D)
 	await toque(KEY_SPACE)
 	ok(j.estado == 1 and not j.contra_robo, "menu abre garagem para dois")
@@ -124,7 +133,14 @@ func _roteiro() -> void:
 	ok(j.estado == 2, "os dois prontos comecam a contagem")
 	await espera(190)
 	ok(j.estado == 3 and j.sim.e.fase == 1, "luta comeca na fase escolhida")
-	ok(j.som.tocando == "ind", "musica da fase")
+	ok(j.som.tocando in Som.DE_LUTA and j.som.tocando == j.musica_luta, "musica de luta sorteada")
+	for lista in [Som.DE_LUTA, range(Fases.TABELA.size())]:
+		var saiu := []
+		for k in 40: saiu.append(j._sortear("teste%d" % lista.size() + str(lista[0]), lista))
+		var bom := true
+		for k in range(1, 40): bom = bom and saiu[k] != saiu[k - 1]
+		for x in lista: bom = bom and saiu.count(x) == 40 / lista.size()
+		ok(bom, "sorteio passa por todos e nao repete em seguida")
 	var x0: int = j.sim.e.mechas[0].x
 	var x1: int = j.sim.e.mechas[1].x
 	tecla(KEY_D, true); tecla(KEY_LEFT, true); tecla(KEY_F, true); tecla(KEY_J, true)
@@ -139,6 +155,18 @@ func _roteiro() -> void:
 	await espera(20)
 	ok(j.pausa and j.sim.e.tick == tk, "ESC pausa a luta")
 	await toque(KEY_ESCAPE)
+	for b in [JOY_BUTTON_START, JOY_BUTTON_BACK]:
+		await botao(b)
+		tk = j.sim.e.tick
+		await espera(20)
+		ok(j.pausa and j.sim.e.tick == tk, "botao %d do controle pausa" % b)
+		await botao(b)
+		ok(not j.pausa, "botao %d do controle continua" % b)
+	Controles.botoes[0][11] = JOY_BUTTON_BACK
+	await botao(JOY_BUTTON_BACK)
+	ok(not j.pausa, "botao com outra funcao nao pausa")
+	Controles.botoes[0][11] = Controles.BOTOES_PADRAO[11]
+	await _mouse()
 	await toque(KEY_T)
 	await toque(KEY_I)
 	ok(j.sim.a_pe(0) and j.sim.a_pe(1), "os dois saem dos robos")
@@ -155,3 +183,62 @@ func _roteiro() -> void:
 	print("FALHAS: %d" % falhas)
 	limpar()
 	quit(falhas)
+
+func botao(b: int) -> void:
+	for baixo in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = b
+		ev.pressed = baixo
+		Input.parse_input_event(ev)
+		await process_frame
+		await process_frame
+		await espera(3)
+
+## Poe o ponteiro a uma distancia do ombro do robo, como se ve na tela
+func aponta(d: Vector2, anda := 60.0) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = root.get_final_transform() * (Vector2(j.sim.ombro(j.sim.corpo(0))) / 256 - j.vistas[0].cam + j.caixas[0].position + d)
+	ev.relative = root.get_final_transform().basis_xform(Vector2(anda, 0))
+	Input.parse_input_event(ev)
+	await process_frame
+	await process_frame
+	await espera(3)
+
+func clica(b: int, segura := 3) -> void:
+	for baixo in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = b
+		ev.pressed = baixo
+		ev.position = root.get_final_transform() * j.mouse_pos
+		Input.parse_input_event(ev)
+		await process_frame
+		await process_frame
+		await espera(segura)
+
+func _mouse() -> void:
+	var m: Dictionary = j.sim.e.mechas[0]
+	m.vida = 1200
+	m.energia = 1000
+	m.vx = 0
+	m.armas = [{"id": "rifle", "mun": 90}, {"id": "gancho", "mun": -1}, {"id": "", "mun": 0}, {"id": "minas", "mun": 6}]
+	m.rec = [0, 0, 0, 0]
+	j._mouse_andou = 0
+	await aponta(Vector2(-60, -60), 5)
+	ok(not j.mouse, "esbarrao no mouse nao liga a mira")
+	await aponta(Vector2(-60, -60))
+	ok(j.mouse and absi(m.mira - 80) <= 4 and m.face == -1, "robo mira onde esta o ponteiro (%d)" % m.mira)
+	await aponta(Vector2(100, 0))
+	ok(m.face == 1 and (m.mira <= 6 or m.mira >= 122), "e vira para o outro lado (%d)" % m.mira)
+	await clica(MOUSE_BUTTON_LEFT)
+	ok(m.armas[0].mun < 90, "clique esquerdo atira com o braco direito")
+	await clica(MOUSE_BUTTON_RIGHT)
+	ok(m.rec[1] > 0, "clique direito usa o braco esquerdo")
+	await clica(MOUSE_BUTTON_WHEEL_DOWN)
+	ok(j.mouse_arma == 3, "rodinha pula o que esta vazio")
+	await clica(MOUSE_BUTTON_RIGHT)
+	ok(m.armas[3].mun == 5, "clique direito usa a arma escolhida")
+	await clica(MOUSE_BUTTON_WHEEL_UP)
+	ok(j.mouse_arma == 1, "rodinha volta")
+	await espera(130)
+	await toque(KEY_F)
+	ok(not j.mouse, "atirar pelo teclado devolve a mira ao teclado")

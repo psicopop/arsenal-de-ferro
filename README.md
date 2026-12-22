@@ -20,6 +20,7 @@ Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Na versão
 | | Jogador 1 | Jogador 2 |
 |---|---|---|
 | Mover e mirar | W A S D | Setas |
+| Mirar e atirar com o mouse | Clique esquerdo e direito; a rodinha troca a arma do direito | |
 | Pulo e jato | Espaço | M |
 | Descer da plataforma | S + Espaço | Seta para baixo + M |
 | Armas | F G H R | J K L U |
@@ -27,12 +28,13 @@ Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Na versão
 | Habilidade especial | E | O |
 | Sair ou entrar no robô | T | I |
 
-Controles de videogame também funcionam, e tudo pode ser trocado no menu **Controles**.
+Controles de videogame também funcionam, e tudo pode ser trocado no menu **Controles**. A pausa é Esc no teclado e Start ou Select no controle. Em **Como jogar** há um manual com desenhos.
 
 ## O que tem
 
 - 5 robôs, cada um com uma habilidade: padrão (arrancada), tanque (fincar no chão), aranha (teia), esfera (pulso) e aéreo (rasante)
-- 11 armas, 4 fases e 3 níveis de robô adversário
+- 11 armas, 4 fases, 10 músicas de luta e 3 níveis de robô adversário
+- Fase, música e robôs vazios sorteados a cada round
 - Braços que caem, paredes que quebram e piloto que sai de um robô e entra em outro
 
 ## Conte o que achou

@@ -19,7 +19,7 @@ func _init() -> void:
 	var com := []
 	var c := [0, 0]
 	for i in 1200:
-		if i % 9 == 0: c = [g.randi() & 4095, g.randi() & 4095]
+		if i % 9 == 0: c = [g.randi() & Simulacao.TUDO, g.randi() & Simulacao.TUDO]
 		com.append(c.duplicate())
 	for x in com: s1.passo(x[0], x[1])
 	for i in 600: s2.passo(com[i][0], com[i][1])
@@ -53,7 +53,10 @@ func _init() -> void:
 	var antes: int = s.e.mechas[1].vida
 	s.passo(Simulacao.TIRO[0], 0)
 	for i in 20: s.passo(0, 0)
-	ok(s.e.mechas[1].vida < antes, "sem braco ainda ha investida")
+	ok(s.e.mechas[1].vida < antes, "sem braco ainda ha soco")
+	_corpo_a_corpo(a)
+	_mira_livre(a)
+	_vazios(a)
 	# parede destrutivel
 	s = Simulacao.new(["canhao", "", "", ""], a, 1)
 	s.e.mechas[0].x = 24 * Simulacao.T
@@ -225,6 +228,10 @@ func _init() -> void:
 	for i in 100: s.passo(0, 0)
 	s._ferir(s.e.pilotos[0], 12, 0, 0, 1, "bala")
 	ok(s.resultado() == 1, "um tiro mata o piloto a pe")
+	s = Simulacao.new(a, a, 1)
+	for campo in ["x", "y"]: s.e.mechas[2][campo] = s.e.mechas[0][campo]
+	for i in 6: s.passo(Simulacao.SAIR if i in [0, 4] else 0, 0)
+	ok(s.e.pilotos[0].dentro == 2, "com dois robos juntos, entra no outro")
 	# laser: atravessa caixote e dois alvos, e para na parede
 	s = Simulacao.new(["laser", "", "", "", "padrao"], a, 1)
 	s.e.mechas[0].x = 22 * Simulacao.T
@@ -279,9 +286,13 @@ func _init() -> void:
 		for tipo in ["jato", "piloto", "aranha", "tanque"]:
 			var g2 := Rotas.de(f, tipo)
 			var m0: Dictionary = s.e.mechas[0]
-			for k in ([1, 2, 3] if tipo in ["jato", "piloto"] else [1]):
-				var o: Dictionary = s.e.mechas[k]
-				bom = bom and not g2.get_id_path(Rotas.ponto(g2, m0.x, m0.y), Rotas.ponto(g2, o.x, o.y)).is_empty()
+			var destinos := [[s.e.mechas[1].x, s.e.mechas[1].y]]
+			if tipo in ["jato", "piloto"]:
+				# todo lugar onde um robo vazio pode aparecer, dos dois lados
+				for p in Simulacao.pisos_livres(s.e.tiles, Fases.TABELA[f].chao):
+					for x in [p[0], p[1], 96 - p[0], 96 - p[1]]: destinos.append([x * Simulacao.T, p[2] * Simulacao.T])
+			for o in destinos:
+				bom = bom and not g2.get_id_path(Rotas.ponto(g2, m0.x, m0.y), Rotas.ponto(g2, o[0], o[1])).is_empty()
 		ok(bom, "rotas da fase %s" % Fases.TABELA[f].nome)
 		# todo chassi vai do inicio a qualquer piso e volta: ninguem fica preso embaixo
 		for tipo in ["jato", "piloto", "aranha", "tanque"]:
@@ -333,3 +344,102 @@ func _init() -> void:
 	for id in pts: print("  %-9s %3d%% de %d" % [id, 100 * pts[id][0] / pts[id][1], pts[id][1]])
 	print("FALHAS: %d" % falhas)
 	quit(1 if falhas else 0)
+
+## Arena vazia, so com o fundo e as paredes, para medir movimento
+func _plana(m1: Array, m2: Array, dist: int, x := 40) -> Simulacao:
+	var s := Simulacao.new(m1, m2, 1)
+	s.e.tiles.fill(0)
+	for i in 96: s.e.tiles[60 * 96 + i] = 1
+	for i in 64:
+		s.e.tiles[i * 96 + 1] = 1
+		s.e.tiles[i * 96 + 94] = 1
+	s.e.mechas.resize(2)
+	for k in 2:
+		s.e.mechas[k].x = x * Simulacao.T + k * dist * 256
+		s.e.mechas[k].y = 60 * Simulacao.T
+	return s
+
+func _corpo_a_corpo(a: Array) -> void:
+	for ch in Chassis.TABELA:
+		for caso in [["espada", Simulacao.TIRO[1]], ["", Simulacao.TIRO[1]]]:
+			var nome := "%s %s" % [ch, "espada" if caso[0] else "soco"]
+			var meu := ["", caso[0], "", "", ch]
+			# parado e atacando sem parar: nao sai do lugar
+			var s := _plana(meu, a, 400)
+			var x0: int = s.e.mechas[0].x
+			for i in 180: s.passo(caso[1] if i % 2 else 0, 0)
+			ok(absi(s.e.mechas[0].x - x0) < 256, nome + ": atacar parado nao avanca")
+			# acertou: os dois se afastam e o golpe seguinte ja nao alcanca
+			s = _plana(meu, a, 48)
+			var d0: int = s.e.mechas[1].x - s.e.mechas[0].x
+			for i in 45: s.passo(caso[1] if i == 1 else 0, 0)
+			var d1: int = s.e.mechas[1].x - s.e.mechas[0].x
+			ok(s.e.mechas[1].vida < 1200 and s.e.mechas[0].x < x0 and d1 > d0 + 25 * 256, nome + ": o golpe afasta os dois (%d para %d px)" % [d0 / 256, d1 / 256])
+			# perseguindo e batendo contra quem foge, e contra quem esta no canto sem reagir
+			var golpes := [0, 0]
+			for canto in 2:
+				s = _plana(meu, a, 48, 40 if canto == 0 else 89)
+				for i in 300:
+					s.passo(Simulacao.DIR | (caso[1] if i % 2 else 0), Simulacao.DIR if canto == 0 else 0)
+					for ev in s.eventos: golpes[canto] += int(ev[0] == "golpe")
+			ok(golpes[0] <= (2 if caso[0] else 4) and golpes[1] <= 5, nome + ": quem foge escapa (%d golpes em 5 s; no canto, parado, %d)" % [golpes[0], golpes[1]])
+	# piloto: mais lento que qualquer robo, mesmo com o peso maximo
+	var lento := 9999
+	for ch in Chassis.TABELA:
+		var d: Dictionary = Chassis.TABELA[ch]
+		lento = mini(lento, int(d.vel) - int(d.peso) * (2 if ch == "tanque" else 4))
+	ok(Simulacao.VEL_PILOTO < lento, "piloto e mais lento que qualquer robo (%d x %d)" % [Simulacao.VEL_PILOTO, lento])
+	var s := _plana(a, a, 400)
+	s.passo(Simulacao.SAIR, 0)
+	for i in 60: s.passo(0, 0)
+	var alto: int = s.e.pilotos[0].y
+	for i in 400:
+		s.passo(Simulacao.PULO if i else 0, 0)
+		alto = mini(alto, s.e.pilotos[0].y)
+	ok(60 * Simulacao.T - alto > 14 * Simulacao.T, "piloto ainda sobe os 14 blocos que as rotas prometem (%.1f)" % (60 - float(alto) / Simulacao.T))
+
+func _mira_livre(a: Array) -> void:
+	var S := Simulacao
+	var s := _plana(a, a, 400)
+	var bom := true
+	for d in 128:
+		s.passo(S.MIRAR | d << S.MIRA_BIT, 0)
+		var v := S.vetor(d)
+		bom = bom and s.e.mechas[0].mira == d and (v.x == 0 or s.e.mechas[0].face == signi(v.x))
+		bom = bom and absf(Vector2(v).length() - 256) < 2 and posmod(S.direcao_para(v.x, v.y) - d + 1, 128) < 3
+	ok(bom, "mira livre aponta nas 128 direcoes")
+	var x0: int = s.e.mechas[0].x
+	for i in 30: s.passo(S.MIRAR | S.ESQ, 0)
+	ok(s.e.mechas[0].x < x0 and s.e.mechas[0].face == 1, "anda para tras sem deixar de mirar")
+	s.e.tiros.clear()
+	s.passo(S.MIRAR | 100 << S.MIRA_BIT | S.TIRO[0], 0)
+	ok(s.e.tiros.size() == 1 and s.e.tiros[0].vy < 0 and s.e.tiros[0].vx > 0, "o tiro sai para onde se mira")
+	# na pausa de impacto os botoes somam, mas a direcao nao pode misturar
+	s.e.pausa = 2
+	s.passo(S.MIRAR | 3 << S.MIRA_BIT | S.PULO, 0)
+	s.passo(S.MIRAR | 12 << S.MIRA_BIT, 0)
+	s.passo(S.MIRAR | 16 << S.MIRA_BIT, 0)
+	ok(s.e.mechas[0].mira == 16 and s.e.mechas[0].vy < 0, "pausa de impacto nao estraga a mira")
+	s = _plana(["rifle", "", "", "", "padrao"], a, 400)
+	x0 = s.e.mechas[0].x
+	for i in 12: s.passo(S.MIRAR | S.ESQ | S.ESPECIAL, 0)
+	ok(s.e.mechas[0].x < x0 - 40 * 256, "arrancada vai para onde se anda, nao para a mira")
+	s.passo(S.SAIR, 0)
+	s.passo(S.MIRAR | 64 << S.MIRA_BIT, 0)
+	ok(s.e.pilotos[0].mira == 64 and s.e.pilotos[0].face == -1, "piloto tambem mira com o mouse")
+
+func _vazios(a: Array) -> void:
+	for f in Fases.TABELA.size():
+		var onde := {}
+		var tipos := {}
+		var bom := true
+		for k in 200:
+			var s := Simulacao.new(a, a, k * 7919 + 1, f)
+			var m: Dictionary = s.e.mechas[2]
+			var n: Dictionary = s.e.mechas[3]
+			for r in [m, n]:
+				bom = bom and s._livre(r, r.x, r.y) and not s._livre(r, r.x, r.y + 256) and r.armas[0].id != ""
+				tipos[r.ch] = true
+			bom = bom and m.ch != n.ch and m.x + n.x == 96 * Simulacao.T and m.y == n.y
+			onde[Vector2i(m.x, m.y)] = true
+		ok(bom and onde.size() > 40 and tipos.size() == 5, "robos vazios mudam de tipo e de lugar em %s (%d lugares)" % [Fases.TABELA[f].nome, onde.size()])

@@ -90,7 +90,7 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	var ids := []
 	for a in m.armas: ids.append(a.id if a.mun != 0 else "")
 	var barreira := _barreira(sim, m.x, m.y - m.alt / 2, v[0], v[1])
-	var d := Simulacao.direcao_para(dx, dy, 4)
+	var d := Simulacao.direcao_para(dx, dy, 16)
 	var w := Simulacao.vetor(d)
 	var erro := absi(dx * w.y - dy * w.x) / 256
 	var folga: float = maxf(9, v[2] / U * .42) * nivel.folga
@@ -103,7 +103,7 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	var dir := Vector2i.ZERO
 	var curto: bool = ids[0] in ["", "escopeta"] and ids[2] == ""
 	if ids[1] == "chamas" and ids[0] != "canhao" and ids[0] != "laser" and ids[2] != "morteiro": curto = true
-	var ideal := 45 if ids[0] == "" and ids[2] == "" else (75 if curto else (210 if ids[0] in ["canhao", "laser"] or ids[2] == "morteiro" else 140))
+	var ideal := 30 if ids[0] == "" and ids[2] == "" else (75 if curto else (210 if ids[0] in ["canhao", "laser"] or ids[2] == "morteiro" else 140))
 	if alvo.is_empty() and barreira == 0 and alinhado and dist < ideal + 70:
 		dir = _duelar(dx, dist, ideal)
 	else:
@@ -111,7 +111,7 @@ func pensar(sim: Simulacao, eu: int) -> int:
 		dir = _seguir(sim, m, Rotas.tipo_de(m.ch), alvo)
 	if nivel.esperto and (ids[0] == "" and ids[2] == "" or m.vida < m.vida_max / 6) and not (m.ant & Simulacao.SAIR):
 		var k := _vazio(sim, m, 2)
-		if k >= 0 and sim.e.mechas[k].vida > m.vida and sim.e.mechas[k].armas[0].id != "":
+		if k >= 0 and sim.e.mechas[k].vida > m.vida and _armado(sim.e.mechas[k]):
 			_larguei = sim.e.pilotos[eu].dentro
 			return Simulacao.SAIR
 	_destravar(m, dir)
@@ -168,9 +168,9 @@ func pensar(sim: Simulacao, eu: int) -> int:
 		c |= Simulacao.TIRO[1]
 		atirar = true
 	if m.prep > 0 and m.prep_slot == 0: atirar = barreira != 1
-	if barreira == 0 and perto_v and ids[1] == "espada" and absi(dx) < 66 and not m.pane and rng.randf() < nivel.corte:
+	if barreira == 0 and perto_v and ids[1] == "espada" and absi(dx) < 62 and not m.pane and rng.randf() < nivel.corte:
 		return _virar(c, dx) | Simulacao.TIRO[1]
-	if barreira == 0 and perto_v and absi(dx) < 78 and m.energia > 300 and (ids[0] == "" or ids[1] == "") and rng.randf() < nivel.corte * .3:
+	if barreira == 0 and perto_v and absi(dx) < 46 and m.energia > 300 and (ids[0] == "" or ids[1] == "") and rng.randf() < nivel.corte * .3:
 		if m.ant & (Simulacao.TIRO[0] | Simulacao.TIRO[1]) == 0: return _virar(c, dx) | Simulacao.TIRO[0 if m.armas[0].id == "" else 1]
 	if ids[1] == "escudo" and m.energia > 220:
 		if _escudo > 0:
@@ -230,7 +230,7 @@ func _objetivo(sim: Simulacao, eu: int, m: Dictionary, ids: Array) -> Array:
 	var desarmado: bool = ids[0] == "" and ids[2] == ""
 	if desarmado or m.vida < m.vida_max / 6:
 		var k := _vazio(sim, m, 40)
-		if k >= 0 and sim.e.mechas[k].vida > m.vida and sim.e.mechas[k].armas[0].id != "": return [sim.e.mechas[k].x, sim.e.mechas[k].y]
+		if k >= 0 and sim.e.mechas[k].vida > m.vida and _armado(sim.e.mechas[k]): return [sim.e.mechas[k].x, sim.e.mechas[k].y]
 	var livre := false
 	for b in 2: livre = livre or (m.braco[b] > 0 and m.armas[b].id == "")
 	var seco := false
@@ -240,6 +240,10 @@ func _objetivo(sim: Simulacao, eu: int, m: Dictionary, ids: Array) -> Array:
 		if it.id == "" or (it.id == "caixa" and not seco) or (it.id != "caixa" and not livre): continue
 		if (absi(it.x - m.x) + absi(it.y - m.y)) / T < (60 if desarmado else 22): return [it.x, it.y]
 	return []
+
+## Robo sem municao nao serve: trocar por ele fazia entrar e sair sem parar
+func _armado(m: Dictionary) -> bool:
+	return m.armas[0].id != "" and m.armas[0].mun != 0
 
 func _vazio(sim: Simulacao, b: Dictionary, limite: int) -> int:
 	var melhor := -1

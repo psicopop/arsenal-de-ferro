@@ -42,13 +42,17 @@ func _passo() -> void:
 			if vistos.has("fim"): quit()
 			elif n == 20:
 				j.estado = 7
-			elif n > 60 and n % 10 == 0: j.auto[0] = 16
+			elif n > 92 and n % 10 == 0: j.auto[0] = 16
 		7:
 			_foto("controles")
 			if n == 38: j.estado = 8
 		8:
 			_foto("opcoes")
-			if n == 60: j.estado = 0
+			if n == 60: j.estado = 12
+		12:
+			j.lin = clampi((n - 61) / 10, 0, 2)
+			if n % 10 == 9: _foto("ajuda%d" % (j.lin + 1))
+			if n == 92: j.estado = 0
 		6:
 			j.fase = OS.get_cmdline_user_args()[1].to_int()
 			_foto("fase")
@@ -60,6 +64,14 @@ func _passo() -> void:
 		2: _foto("contagem")
 		3:
 			j.auto[0] = r1.pensar(j.sim, 0)
+			# mostra a mira do mouse em cima do rival, so no segundo round
+			if j.round_n == 2:
+				var v: Vista = j.vistas[0]
+				var r: Dictionary = j.sim.corpo(1)
+				j.mouse = true
+				j.mouse_pos = Vector2(r.x, r.y - r.alt / 2) / 256 - v.cam
+				v.mouse = true
+				v.mouse_em = j.mouse_pos
 			for k in [150, 400, 700, 1000, 1300]:
 				if j.sim.e.tick == k: _foto("luta%d_%d" % [j.round_n, k])
 			for ev in j.sim.eventos:

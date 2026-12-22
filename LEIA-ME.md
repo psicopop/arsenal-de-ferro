@@ -9,6 +9,7 @@ Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat
 - `sim/robo.gd`: adversário e seus três níveis (`NIVEIS`). `sim/rotas.gd`: caminhos que cada chassi consegue fazer.
 - `rede/`: luta pela internet, só na versão web. `duelo.gd` sincroniza as duas lutas, `ponte.gd` é o JavaScript da conexão e `rede.gd` liga os dois. O serviço público do PeerJS só apresenta os jogadores; se ele sair do ar, ninguém entra em luta nova.
 - `visual/`: desenho, letras e som. `arte/`: peças em PNG, que podem ser redesenhadas à mão.
+- `visual/ajuda.gd`: tela COMO JOGAR. Teclas, armas e robôs vêm das tabelas e mudam sozinhos.
 - `visual/controles.gd`: teclas e botões padrão. As escolhas do jogador ficam salvas fora do projeto.
 - `arte/fases/`: cenários e explosões de Luis Zuno (@ansimuz), de uso livre. Fontes em `CREDITOS.txt`.
 - `visual/som.gd`: qual som e qual música toca em cada momento. `audio/`: arquivos e `CREDITOS.txt`.

@@ -7,6 +7,9 @@ var sim: Simulacao
 var eu := 0
 var rotulo := "T"         # tecla de sair/entrar, definida pelo jogo
 var rotulo_esp := "E"     # tecla da habilidade
+var mouse := false        # quem joga aqui esta mirando com o mouse
+var mouse_em := Vector2.ZERO
+var mouse_arma := 1       # arma do clique direito
 var cam := Vector2.ZERO
 var tremor := 0.0
 var empurrao := Vector2.ZERO   # coice da camera
@@ -63,7 +66,9 @@ func iniciar(s: Simulacao) -> void:
 func _alvo() -> Vector2:
 	var m := sim.corpo(eu)
 	var v := Vector2(Simulacao.vetor(m.mira)) / U
-	var c := Vector2(m.x, m.y) / U + Vector2(0, -30) + v * Vector2(90, 40) - tela / 2
+	# com o mouse, a camera segue o ponteiro; pela direcao ela balancaria a cada volta
+	var olhar := (mouse_em.clamp(Vector2.ZERO, tela) - tela / 2) * .3 if mouse else v * Vector2(90, 40)
+	var c := Vector2(m.x, m.y) / U + Vector2(0, -30) + olhar - tela / 2
 	return c.clamp(Vector2.ZERO, Vector2(Simulacao.LARG, Simulacao.ALT) * 16 - tela)
 
 func _p(x: float, y: float, vx: float, vy: float, vida: int, cor: Color, tam := 2.0, g := .12) -> void:
@@ -376,5 +381,6 @@ func _armas(m: Dictionary) -> void:
 			txt += " %d" % a.mun
 			if a.mun == 0: cor = Color("e0503c")
 		Letras.escrever(self, txt, Vector2(x, oy + 162), cor)
+		if mouse and (s == 0 or s == mouse_arma): Letras.escrever(self, "CLIQUE ESQ." if s == 0 else "CLIQUE DIR.", Vector2(x, oy + 150), Color("ffef9a"))
 		if a.id != "" and m.rec[s] > 0:
 			_barra(Vector2(x, oy + 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, int(Armas.TABELA[a.id].recarga)), Color("ffd24a"))

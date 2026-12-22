@@ -13,12 +13,17 @@ Ainda não dá para jogar pela internet.
 
 TECLAS                  JOGADOR 1      JOGADOR 2
 Mover e mirar           W A S D        Setas
+Mirar e atirar          Mouse          -
 Pulo e jato             Espaço         M
 Armas                   F G H R        J K L U
 Travar a mira           Q              N
 Habilidade especial     E              O
 Sair/entrar no robô     T              I
 Controles de videogame também funcionam. Tudo pode ser trocado em CONTROLES.
+Mouse: aponte e clique. O clique esquerdo usa a arma do braço direito; o clique
+direito usa a outra arma, e a rodinha escolhe qual.
+Pausa: Esc no teclado, Start ou Select no controle.
+No menu, COMO JOGAR mostra os comandos, as armas e os robôs em desenhos.
 
 DICAS
 - Na garagem, escolha o robô e as quatro peças sem passar de 100 pontos.
@@ -27,7 +32,9 @@ DICAS
   rival lento; a ESFERA empurra o rival e apaga tiros; o AÉREO dá um rasante.
 - Baixo + pulo desce atravessando a plataforma.
 - A seta amarela mostra onde está o rival e a distância até ele.
-- Fora do robô, um único tiro mata. Corra para um robô vazio.
+- Fora do robô, um único tiro mata. Corra para um robô vazio: eles mudam de tipo
+  e de lugar a cada round.
+- Espada e soco não avançam mais: chegue perto primeiro. Cada golpe afasta os dois.
 - Se perder um braço, fique em cima de uma arma caída e segure para baixo.
 
 CONTE O QUE ACHOU

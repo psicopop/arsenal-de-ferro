@@ -4,7 +4,7 @@ extends SceneTree
 func _init() -> void:
 	for pasta in ["musica", "sons"]:
 		for f in ResourceLoader.list_directory("res://audio/" + pasta):
-			if not f.get_extension() in ["ogg", "mp3"]: continue
+			if not f.get_extension() in ["ogg", "mp3", "wav"]: continue
 			var s: AudioStream = load("res://audio/%s/%s" % [pasta, f])
 			var p := s.instantiate_playback()
 			p.start(0)

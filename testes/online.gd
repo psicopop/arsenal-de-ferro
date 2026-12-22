@@ -88,7 +88,7 @@ func _duelo_puro() -> void:
 					if p[0] <= q: d[i].receber(p[1])
 					else: resto.append(p)
 				fio[i] = resto
-				if (q + i * 5) % 11 == 0: bot[i] = g.randi() & 0xbff
+				if (q + i * 5) % 11 == 0: bot[i] = g.randi() & 0xffbff
 				d[i].passo(bot[i])
 				if d[i].esperando > 0: parado += 1
 				if g.randf() >= caso[2]: fio[1 - i].append([q + caso[0] + g.randi_range(-caso[1], caso[1]), d[i].pacote()])
@@ -100,7 +100,7 @@ func _duelo_puro() -> void:
 	var x := Duelo.new(S.new(a, b, 9, 1), 0, 1)
 	for lixo in ["b", "b1;2", "b1;0;0;0;0;0;zz,,-1", "b9;0;0;0;0;0;1", "b1;-5;99999;x;y;z;fff", "b1;2;0;0;0;0;ffffff"]: x.receber(lixo)
 	for i in 5: x.passo(0)
-	ok(x.deles[-1] <= 4095 and x.atual == 5, "pacote estragado e ignorado")
+	ok(x.deles[-1] <= S.TUDO and x.atual == 5, "pacote estragado e ignorado")
 
 ## Botoes sorteados ate o round acabar nos dois jogos
 func _luta_toda() -> void:
@@ -109,7 +109,7 @@ func _luta_toda() -> void:
 	var q := 0
 	while (js[0].estado == 3 or js[1].estado == 3) and q < 6000:
 		if q % 9 == 0:
-			for i in 2: js[i].auto[js[i].eu] = g.randi() & 0xbef   # sem pulo, que pularia o fim do round
+			for i in 2: js[i].auto[js[i].eu] = g.randi() & 0xffbef   # sem pulo, que pularia o fim do round
 		q += 1
 		await espera(1)
 	for i in 2: js[i].auto[js[i].eu] = 0
@@ -119,7 +119,7 @@ func _roteiro() -> void:
 	for i in 2:
 		var j = load("res://principal.tscn").instantiate()
 		j.rede = Falsa.new()
-		j.itens = ["robo", "online", "dois", "controles", "opcoes"]
+		j.itens = ["robo", "online", "dois", "ajuda", "controles", "opcoes"]
 		js.append(j)
 	js[0].rede.par = js[1].rede
 	js[1].rede.par = js[0].rede
@@ -138,6 +138,7 @@ func _roteiro() -> void:
 	await espera(40)
 	ok(js[0].online and js[1].online and js[0].eu == 0 and js[1].eu == 1, "os dois se ligam")
 	ok(js[0].estado == 6 and js[1].estado == 11, "quem criou escolhe a fase")
+	await toque(0, 0, S.DIR)
 	await toque(0, 0, S.DIR)
 	await toque(0, 0, S.PULO)
 	await espera(30)

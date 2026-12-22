@@ -19,14 +19,25 @@ const TIRO := [32, 64, 128, 256]
 const TRAVA := 512
 const SAIR := 1024
 const ESPECIAL := 2048
+const BOTOES := 4095       # todos os botoes acima
+# mira livre (mouse): a direcao vai junto com os botoes, para o online trocar tudo num numero so
+const MIRA_BIT := 12
+const MIRAR := 1 << 19
+const TUDO := (1 << 20) - 1
+const VOLTA := 128         # direcoes numa volta completa; 0 = direita, 32 = baixo
+const FREIO := 90          # quanto o golpe de perto segura quem ataca, por tick
+const EMPURRA := 1400      # velocidade com que o golpe afasta quem apanha
+const RECUA := 450         # e quem bate
+const RECUA_MURO := 1700   # se quem apanha nao tem para onde ir, quem bate sai de perto
 const FIRME := 12          # ticks fincado ate o Tanque ganhar o bonus
 
+const VEL_PILOTO := 330
 const VIDA_PILOTO := 1      # um tiro mata
 const VIDA_BLOCO := 60
 const ENERGIA := 1000
 const TEMPO := 120 * 60
 const FECHAR := 40 * 60
-const QUARTO := [0, 50, 98, 142, 181, 213, 237, 251, 256]
+const QUARTO := [0, 13, 25, 38, 50, 62, 74, 86, 98, 109, 121, 132, 142, 152, 162, 172, 181, 190, 198, 206, 213, 220, 226, 231, 237, 241, 245, 248, 251, 253, 255, 256, 256]
 
 var e: Dictionary = {}
 var eventos: Array = []   # so para som e efeitos; nao faz parte do estado
@@ -42,11 +53,39 @@ func _init(montagem1: Array, montagem2: Array, semente := 1, fase := 0) -> void:
 			_mecha(montagem1, 7 * T, chao, 1, 0), _mecha(montagem2, (LARG - 7) * T, chao, -1, 1)],
 		"pilotos": [_piloto(0), _piloto(1)],
 		"tiros": [], "itens": [], "caixa": 600, "zona_e": 0, "zona_d": LARG * T}
-	# robos vazios nas plataformas altas, iguais dos dois lados
-	var ch: String = Chassis.TABELA.keys()[_sorteio(5)]
-	var extra := ["rifle", ["", "espada"][_sorteio(2)], "", "", ch]
-	e.mechas.append(_mecha(extra, f.vazio[0] * T, f.vazio[1] * T, 1, -1))
-	e.mechas.append(_mecha(extra, (LARG - f.vazio[0]) * T, f.vazio[1] * T, -1, -1))
+	# dois robos vazios, de tipos diferentes, num piso sorteado: a mesma distancia para os dois
+	var pisos := pisos_livres(tiles, f.chao)
+	var piso: Array = pisos[_sorteio(pisos.size())]
+	var vx: int = piso[0] + _sorteio(piso[1] - piso[0] + 1)
+	var tipos: Array = Chassis.TABELA.keys()
+	var k := _sorteio(tipos.size())
+	var k2 := (k + 1 + _sorteio(tipos.size() - 1)) % tipos.size()
+	e.mechas.append(_mecha(_montagem_vazia(tipos[k]), vx * T, piso[2] * T, 1, -1))
+	e.mechas.append(_mecha(_montagem_vazia(tipos[k2]), (LARG - vx) * T, piso[2] * T, -1, -1))
+
+func _montagem_vazia(ch: String) -> Array:
+	var a := Armas.opcoes(0)
+	var b := Armas.opcoes(1)
+	while true:
+		var m := [a[1 + _sorteio(a.size() - 1)], b[_sorteio(b.size())], "", "", ch]
+		if Armas.valida(m): return m
+	return []
+
+## Onde um robo vazio pode aparecer, na metade esquerda: [x inicial, x final, linha do piso].
+## So piso firme, com espaco para qualquer chassi e longe de onde o jogador comeca.
+static func pisos_livres(t: PackedByteArray, chao: int) -> Array:
+	var r := []
+	for y in range(6, ALT - 3):
+		var ini := -1
+		for x in range(4, 46):
+			var cabe: bool = x < 45 and (x >= 21 or absi(y - chao) >= 6)
+			for cx in range(x - 2, x + 2):
+				cabe = cabe and t[y * LARG + cx] == 1 and t[(y - 1) * LARG + cx] == 0 and t[(y - 2) * LARG + cx] == 0 and t[(y - 3) * LARG + cx] == 0
+			if cabe and ini < 0: ini = x
+			elif not cabe and ini >= 0:
+				r.append([ini, x - 1, y])
+				ini = -1
+	return r
 
 func salvar() -> Dictionary:
 	return e.duplicate(true)
@@ -66,19 +105,19 @@ func resultado() -> int:
 	return 1 if a else (0 if b else -1)
 
 static func vetor(i: int) -> Vector2i:
-	i = posmod(i, 32)
-	return Vector2i(_cos(i), _cos(posmod(i - 8, 32)))
+	i = posmod(i, VOLTA)
+	return Vector2i(_cos(i), _cos(posmod(i - 32, VOLTA)))
 
 static func _cos(i: int) -> int:
-	if i <= 8: return QUARTO[8 - i]
-	if i <= 16: return -QUARTO[i - 8]
-	if i <= 24: return -QUARTO[24 - i]
-	return QUARTO[i - 24]
+	if i <= 32: return QUARTO[32 - i]
+	if i <= 64: return -QUARTO[i - 32]
+	if i <= 96: return -QUARTO[96 - i]
+	return QUARTO[i - 96]
 
 static func direcao_para(dx: int, dy: int, passo := 1) -> int:
 	var melhor := 0
 	var valor := -9223372036854775807
-	for i in range(0, 32, passo):
+	for i in range(0, VOLTA, passo):
 		var v := vetor(i)
 		var p := v.x * dx + v.y * dy
 		if p > valor:
@@ -109,11 +148,11 @@ static func _mecha(montagem: Array, x: int, y: int, face: int, piloto: int) -> D
 	var d: Dictionary = Chassis.TABELA[ch]
 	return {"ch": ch, "piloto": piloto, "ultimo": piloto, "morto": false,
 		"x": x, "y": y, "vx": 0, "vy": 0, "ml": int(d.larg) * U, "alt": int(d.alt) * U,
-		"face": face, "mira": 0 if face > 0 else 16,
+		"face": face, "mira": 0 if face > 0 else 64,
 		"chao": true, "vida": int(d.vida), "vida_max": int(d.vida), "braco": [int(d.braco), int(d.braco)], "armas": armas,
 		"rec": [0, 0, 0, 0], "prep": 0, "prep_slot": -1, "energia": ENERGIA, "pane": false,
 		"espera": 0, "ant": 0, "escudo": false, "corte": 0, "acertou": false,
-		"investida": 0, "atordoado": 0, "piscar": 0, "jato": false, "troca": 0, "bateu": 0,
+		"soco": 0, "atordoado": 0, "piscar": 0, "jato": false, "troca": 0, "bateu": 0,
 		"agarra": 0, "solto": 0, "voo": false, "bola": false, "toque": 0,
 		"fogo": 0, "feixe": 0, "feixe_slot": 0, "fx": 0, "fy": 0, "guincho": 0, "gx": 0, "gy": 0, "passa": -9,
 		"esp": 0, "esp_t": 0, "esp_x": 0, "esp_y": 0, "lento": 0}
@@ -131,6 +170,16 @@ func corpo(j: int) -> Dictionary:
 func a_pe(j: int) -> bool:
 	return e.pilotos[j].dentro < 0
 
+## De onde sai o tiro: e desse ponto que se mede a mira do mouse
+func ombro(b: Dictionary) -> Vector2i:
+	return Vector2i(b.x, b.y - 9 * U if b.has("dentro") else b.y - b.alt + 11 * U)
+
+## Mira livre: aponta e vira o corpo para la, sem depender de para onde anda
+func _apontar(b: Dictionary, c: int) -> void:
+	b.mira = c >> MIRA_BIT & VOLTA - 1
+	var lado := signi(vetor(b.mira).x)
+	if lado != 0 and absi(b.get("agarra", 0)) != 1: b.face = lado
+
 ## Robo vazio que o piloto alcanca, ou -1
 func vazio_perto(j: int) -> int:
 	var p: Dictionary = e.pilotos[j]
@@ -141,6 +190,8 @@ func vazio_perto(j: int) -> int:
 		if m.morto or m.piloto >= 0 or not _dentro(m, p.x, p.y - 7 * U, 8 * U): continue
 		# com dois ao alcance, vale o mais proximo
 		var d: int = absi(m.x - p.x) + absi(m.y - p.y)
+		# um em cima do outro: entra no que ainda nao usou, e nao no que acabou de largar
+		if m.ultimo == j: d += 1 << 30
 		if d < perto:
 			perto = d
 			melhor = k
@@ -205,7 +256,7 @@ func passo(c1: int, c2: int) -> void:
 	# pausa de impacto: tudo congela por instantes, mas os botoes ficam guardados
 	if e.pausa > 0:
 		e.pausa -= 1
-		e.guardado = [e.guardado[0] | c1, e.guardado[1] | c2]
+		e.guardado = [e.guardado[0] | c1 & BOTOES, e.guardado[1] | c2 & BOTOES]
 		return
 	e.tick += 1
 	var c := [c1 | e.guardado[0], c2 | e.guardado[1]]
@@ -243,7 +294,7 @@ func _ejetar(j: int, vy: int) -> void:
 	var p: Dictionary = e.pilotos[j]
 	var m: Dictionary = e.mechas[p.dentro]
 	m.piloto = -1
-	for campo in ["prep", "corte", "investida", "agarra", "troca", "feixe", "guincho"]: m[campo] = 0
+	for campo in ["prep", "corte", "soco", "agarra", "troca", "feixe", "guincho"]: m[campo] = 0
 	m.prep_slot = -1
 	m.escudo = false
 	m.voo = false
@@ -281,13 +332,16 @@ func _andar_piloto(j: int, c: int) -> void:
 	if p.rec > 0: p.rec -= 1
 	if p.piscar > 0: p.piscar -= 1
 	if p.vida <= 0: return
-	if dx != 0: p.face = dx
-	if dx == 0 and (dy == 0 or (dy > 0 and p.chao)): p.mira = 0 if p.face > 0 else 16
-	else: p.mira = direcao_para(dx, dy, 4)
-	var alvo := dx * 520 if c & TRAVA == 0 else 0
+	if c & MIRAR: _apontar(p, c)
+	else:
+		if dx != 0: p.face = dx
+		if dx == 0 and (dy == 0 or (dy > 0 and p.chao)): p.mira = 0 if p.face > 0 else 64
+		else: p.mira = direcao_para(dx, dy, 16)
+	# mais lento que qualquer robo, para nao fugir para sempre
+	var alvo := dx * VEL_PILOTO if c & TRAVA == 0 else 0
 	p.vx += clampi(alvo - p.vx, -80, 80)
 	p.jato = false
-	if not _descer(p, c): _pular(p, c, 1150, 150, 800, 9)
+	if not _descer(p, c): _pular(p, c, 1150, 150, 600, 9)
 	p.vy = mini(p.vy + 68, 2000)
 	_recarregar(p, 0)
 	_fisica(p)
@@ -386,7 +440,9 @@ func _andar(m: Dictionary, c: int) -> void:
 		if m.fogo % 6 == 0: m.vida = maxi(0, m.vida - 2)
 	# arrancada do Padrao ou rasante do Aereo em andamento
 	var veloz: bool = m.esp_t > 0 and m.ch != "tanque"
-	var preso: bool = m.corte > 0 or m.investida > 0 or veloz
+	# golpe de perto finca os pes: quem ataca nao avanca
+	var golpeando: bool = m.corte > 0 or m.soco > 0 or (m.prep > 0 and m.armas[m.prep_slot].id == "espada")
+	var preso: bool = m.corte > 0 or m.soco > 0 or veloz
 	var trava: bool = c & TRAVA != 0
 	if not preso and m.atordoado == 0 and m.feixe == 0:
 		var mx := dx
@@ -394,11 +450,12 @@ func _andar(m: Dictionary, c: int) -> void:
 			# na parede, o robo olha para fora dela
 			m.face = -m.agarra
 			if dx == m.agarra: mx = 0
-		elif dx != 0: m.face = dx
-		if mx == 0 and (dy == 0 or (dy > 0 and m.chao)):
-			m.mira = 0 if m.face > 0 else 16
+		elif dx != 0 and c & MIRAR == 0: m.face = dx
+		if c & MIRAR: _apontar(m, c)
+		elif mx == 0 and (dy == 0 or (dy > 0 and m.chao)):
+			m.mira = 0 if m.face > 0 else 64
 		else:
-			m.mira = direcao_para(mx, dy, 4)
+			m.mira = direcao_para(mx, dy, 16)
 	if m.ch == "tanque":
 		if c & ESPECIAL and m.piloto >= 0 and m.chao and not preso and m.atordoado == 0 and not m.pane and m.guincho == 0 and m.passa <= 0:
 			if m.esp_t == 0: eventos.append(["fincou", m.x, m.y])
@@ -434,9 +491,8 @@ func _andar(m: Dictionary, c: int) -> void:
 		_escalar(m, c, dx, dy, trava, vmax)
 	else:
 		if preso: m.agarra = 0
-		if m.investida > 0:
-			m.investida -= 1
-			m.vx = m.face * 1300
+		if m.soco > 0: m.soco -= 1
+		if golpeando: m.vx -= clampi(m.vx, -FREIO, FREIO)
 		elif veloz:
 			m.esp_t -= 1
 			m.vx = m.esp_x
@@ -548,7 +604,7 @@ func _voar(m: Dictionary, c: int, dy: int, trava: bool, vmax: int) -> void:
 func _agir(i: int, c: int) -> void:
 	var m: Dictionary = corpo(i)
 	m.escudo = false
-	if c & ESPECIAL and not (m.ant & ESPECIAL): _especial(i, m)
+	if c & ESPECIAL and not (m.ant & ESPECIAL): _especial(i, m, c)
 	if m.ch == "aereo" and m.esp_t > 0:
 		_golpe(i, m, 110, 16)
 		_quebrar_frente(m, m.face, 0, 30)
@@ -568,9 +624,9 @@ func _agir(i: int, c: int) -> void:
 		m.corte -= 1
 		_golpe(i, m, int(Armas.TABELA.espada.dano), 46)
 		_quebrar_frente(m, m.face, 30, 20)
-	if m.investida > 0:
-		_golpe(i, m, 90, 18)
-		_quebrar_frente(m, m.face, 10, 30)
+	if m.soco > 0:
+		_golpe(i, m, 90, 30)
+		_quebrar_frente(m, m.face, 12, 30)
 	if m.feixe > 0:
 		_raio(i, m)
 		m.feixe -= 1
@@ -582,7 +638,7 @@ func _agir(i: int, c: int) -> void:
 			m.prep_slot = -1
 			_disparar(i, s)
 		return
-	if m.atordoado > 0 or m.corte > 0 or m.investida > 0:
+	if m.atordoado > 0 or m.corte > 0 or m.soco > 0:
 		return
 	for s in 4:
 		if c & TIRO[s] == 0:
@@ -590,14 +646,14 @@ func _agir(i: int, c: int) -> void:
 		var id: String = m.armas[s].id
 		var novo: bool = m.ant & TIRO[s] == 0
 		if id == "":
-			# braco vazio ou perdido: investida com o corpo
+			# braco vazio ou perdido: soco
 			if s < 2 and novo and m.rec[s] == 0 and not m.pane:
-				m.investida = 14
+				m.soco = 10
 				m.acertou = false
-				m.rec[0] = maxi(m.rec[0], 50)
-				m.rec[1] = maxi(m.rec[1], 50)
+				m.rec[0] = maxi(m.rec[0], 70)
+				m.rec[1] = maxi(m.rec[1], 70)
 				_gastar(m, 180)
-				eventos.append(["investida", m.x, m.y])
+				eventos.append(["soco", m.x, m.y])
 				return
 			continue
 		if id == "escudo":
@@ -622,9 +678,9 @@ func _agir(i: int, c: int) -> void:
 		_disparar(i, s)
 
 ## Habilidade de cada chassi. A do Tanque e segurar o botao: fica em _andar.
-func _especial(i: int, m: Dictionary) -> void:
+func _especial(i: int, m: Dictionary, c: int) -> void:
 	if m.ch == "tanque": return
-	if m.esp > 0 or m.atordoado > 0 or m.corte > 0 or m.investida > 0 or m.feixe > 0 or m.prep > 0 or m.guincho > 0 or m.passa > 0: return
+	if m.esp > 0 or m.atordoado > 0 or m.corte > 0 or m.soco > 0 or m.feixe > 0 or m.prep > 0 or m.guincho > 0 or m.passa > 0: return
 	var h: Dictionary = Chassis.TABELA[m.ch].esp
 	if m.pane or m.energia < int(h.energia):
 		eventos.append(["vazio", m.x, m.y])
@@ -635,6 +691,10 @@ func _especial(i: int, m: Dictionary) -> void:
 	var meio: int = m.y - m.alt / 2
 	match m.ch:
 		"padrao":
+			# com o mouse, foge para onde anda, e nao para onde mira
+			var dx := int(c & DIR != 0) - int(c & ESQ != 0)
+			var dy := int(c & BAIXO != 0) - int(c & CIMA != 0)
+			if c & MIRAR and (dx != 0 or dy != 0): v = vetor(direcao_para(dx, dy, 16))
 			m.esp_t = 10
 			m.esp_x = v.x * 1900 / U
 			m.esp_y = v.y * 1900 / U
@@ -680,8 +740,14 @@ func _golpe(j: int, m: Dictionary, dano: int, alcance: int) -> void:
 		m.acertou = true
 		var px: int = r.x - m.face * 8 * U
 		_ferir(r, dano, px, r.y - r.alt * 3 / 5, m.face, "golpe")
-		r.vx += m.face * 700
-		if r.has("atordoado"): r.atordoado = maxi(r.atordoado, 8)
+		# os dois se afastam: ninguem repete o golpe sem andar ate o rival de novo
+		var encurralado: bool = r.has("atordoado") and (firme(r) or not _livre(r, r.x + m.face * 8 * U, r.y))
+		r.vx = m.face * EMPURRA
+		m.vx = -m.face * (RECUA_MURO if encurralado else RECUA)
+		if r.has("atordoado"):
+			r.atordoado = maxi(r.atordoado, 8)
+			r.agarra = 0
+			r.guincho = 0
 		eventos.append(["golpe", px, ry])
 		_impacto(6 if dano > 100 else 4)
 
@@ -731,10 +797,9 @@ func _disparar(i: int, s: int) -> void:
 			_gastar(m, int(a.energia))
 			m.corte = 10
 			m.acertou = false
-			m.vx = m.face * 1150
 		"misseis":
 			for k in 3:
-				var dir := posmod(24 + m.face * (k + 1), 32)
+				var dir := posmod(96 + m.face * (k + 1) * 4, VOLTA)
 				var w := vetor(dir)
 				var p := _tiro(i, id, m.x - m.face * 10 * U, m.y - m.alt - 4 * U, w.x * 4, w.y * 4)
 				p.dir = dir
@@ -743,8 +808,8 @@ func _disparar(i: int, s: int) -> void:
 			# mirar para cima encurta o arco; para baixo, estica
 			var vx := 1050
 			var vy := -1350
-			if v.y < 0: vx = 600 if v.x != 0 else 200; vy = -1750
-			elif v.y > 0: vx = 1300; vy = -500
+			if v.y < -90: vx = 600 if absi(v.x) > 90 else 200; vy = -1750
+			elif v.y > 90: vx = 1300; vy = -500
 			_tiro(i, id, m.x - m.face * 8 * U, m.y - m.alt - 6 * U, m.face * vx + m.vx / 2, vy)
 		"minas":
 			var minhas := []
@@ -802,9 +867,9 @@ func _mover_tiros() -> void:
 				p.vy = p.vy * 93 / 100 - 12
 			if p.id == "misseis" and p.idade > 12:
 				if p.idade % 4 == 0:
-					var q := direcao_para(alvo.x - p.x, alvo.y - alvo.alt / 2 - p.y)
-					var dif := posmod(q - p.dir + 16, 32) - 16
-					p.dir = posmod(p.dir + signi(dif), 32)
+					var q := direcao_para(alvo.x - p.x, alvo.y - alvo.alt / 2 - p.y, 4)
+					var dif := posmod(q - p.dir + 64, VOLTA) - 64
+					p.dir = posmod(p.dir + signi(dif) * 4, VOLTA)
 				var v := vetor(p.dir)
 				var vel: int = mini(500 + p.idade * 16, int(Armas.TABELA.misseis.vel))
 				p.vx = v.x * vel / U

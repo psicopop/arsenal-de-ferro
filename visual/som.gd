@@ -28,7 +28,9 @@ const GRAVADOS := {
 	"saiu": [["doorOpen", 1, 0, 1.0]],
 }
 ## Ganho que deixa todas as musicas no mesmo volume (testes/volume.gd mede)
-const MUSICAS := {"menu": ["ogg", -17.0], "posto": ["mp3", -7.5], "ind": ["ogg", -4.5], "city": ["mp3", -12.0], "city2": ["ogg", -15.0]}
+const MUSICAS := {"menu": ["ogg", -17.0], "posto": ["mp3", -7.5], "ind": ["ogg", -4.5], "city": ["mp3", -12.0], "city2": ["ogg", -15.0],
+	"awake": ["mp3", -11.5], "rock": ["mp3", -14.5], "chefe": ["wav", -16.5], "destino": ["wav", -11.5], "cosmico": ["ogg", -14.0], "eletrica": ["ogg", -16.0]}
+const DE_LUTA := ["posto", "ind", "city", "city2", "awake", "rock", "chefe", "destino", "cosmico", "eletrica"]   # sorteadas a cada round
 var _sons := {}
 var _canais := []
 var _prox := 0
@@ -75,7 +77,7 @@ func _ready() -> void:
 			["misseis", .35, 220, 700, .7, .35], ["morteiro", .22, 160, 70, .4, .6], ["minas", .08, 900, 600, 0, .3],
 			["espada", .2, 1500, 300, .5, .35], ["golpe", .3, 420, 60, .6, .7], ["explosao", .6, 120, 25, .85, .8],
 			["preparo", .3, 260, 900, .05, .3], ["bloqueio", .1, 1300, 900, .2, .3], ["acerto", .07, 260, 120, .7, .3],
-			["pouso", .13, 100, 40, .5, .45], ["pulo", .15, 150, 380, .5, .25], ["investida", .3, 120, 420, .7, .45],
+			["pouso", .13, 100, 40, .5, .45], ["pulo", .15, 150, 380, .5, .25], ["soco", .16, 160, 420, .7, .4],
 			["braco", .55, 800, 50, .65, .7], ["bloco", .15, 200, 70, .9, .35], ["pegou", .2, 600, 1200, 0, .3],
 			["pistola", .07, 1100, 400, .3, .2], ["entrou", .3, 200, 800, .1, .35], ["saiu", .25, 700, 250, .3, .3],
 			["chamas", .24, 90, 55, .96, .3], ["vazio", .05, 300, 300, .1, .25], ["menu", .05, 700, 700, 0, .2], ["ok", .15, 600, 1000, 0, .25], ["bipe", .12, 500, 500, 0, .3]]:
@@ -125,7 +127,8 @@ func musica(nome: String) -> void:
 	tocando = nome
 	_mus_i = 1 - _mus_i
 	var st: AudioStream = load("res://audio/musica/%s.%s" % [nome, MUSICAS[nome][0]])
-	st.loop = true
+	# WAV ja repete pelo ajuste de importacao; a eletrica volta antes do final (bpm e beat_count)
+	if not st is AudioStreamWAV: st.loop = true
 	_mus[_mus_i].stream = st
 	_mus[_mus_i].volume_db = -40
 	_mus[_mus_i].play()

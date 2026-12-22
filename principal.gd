@@ -1,6 +1,6 @@
 extends Node2D
 ## Fluxo da partida: menu > garagem > luta > resultado > ajuste > luta ...
-enum {MENU, GARAGEM, CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA, FASE, CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA}
+enum {MENU, GARAGEM, CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA, FASE, CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA}
 const S := preload("res://sim/simulacao.gd")
 const COR_J := [Color("7fb0ff"), Color("ff8a70")]
 # teclas fixas dos menus, para nunca ficar preso ao mudar os controles
@@ -11,9 +11,9 @@ var contra_robo := true
 var pausa := false
 var ajuste := false       # garagem entre rounds: so uma peca
 var opcao := 0
-var itens := ["robo", "dois", "controles", "opcoes", "sair"]
-const ITENS := {"robo": "1 JOGADOR CONTRA ROBÔ", "online": "JOGAR ONLINE", "dois": "2 JOGADORES", "controles": "CONTROLES", "opcoes": "OPÇÕES", "sair": "SAIR DO JOGO"}
-var fase := 0             # Fases.TABELA.size() = aleatoria
+var itens := ["robo", "dois", "ajuda", "controles", "opcoes", "sair"]
+const ITENS := {"robo": "1 JOGADOR CONTRA ROBÔ", "online": "JOGAR ONLINE", "dois": "2 JOGADORES", "ajuda": "COMO JOGAR", "controles": "CONTROLES", "opcoes": "OPÇÕES", "sair": "SAIR DO JOGO"}
+var fase: int = Fases.TABELA.size()   # esse valor = aleatoria
 var fase_atual := 0
 var menu_novo := 0        # teclas fixas apertadas neste passo
 var lin := 0              # tela de controles
@@ -38,6 +38,7 @@ var som: Som
 var vistas: Array[Vista] = []
 var caixas: Array[SubViewportContainer] = []
 var topo: Node2D
+var lupa: Node2D
 var auto := [-1, -1]      # comandos forcados pelos testes
 # luta pela internet (rede/): cada um no seu computador, com as teclas do jogador 1
 var rede: Rede
@@ -51,11 +52,21 @@ var rodada := 0           # conta garagens, para nao misturar mensagens
 var prontos := {}         # rodada -> montagem que o rival confirmou
 var revanche := [false, false]
 var guardada := []        # montagens de antes do online
+var musica_luta := "posto"
+var _sacos := {}          # sorteios em andamento: so repete depois de sair tudo
+# mouse: mira e atira por quem usa as teclas do jogador 1
+var mouse := false        # liga ao mexer ou clicar; desliga ao atirar por tecla ou botao
+var mouse_pos := Vector2(320, 90)
+var mouse_arma := 1       # arma do clique direito; a rodinha troca
+var _mouse_dir := 0
+var _mouse_andou := 0.0
+var _mouse_quieto := 0
+var _clique := 0          # cliques mais curtos que um passo do jogo
 
 func _ready() -> void:
 	if OS.has_feature("web"):
 		# nao ha "sair do jogo" numa pagina
-		itens = ["robo", "online", "dois", "controles", "opcoes"]
+		itens = ["robo", "online", "dois", "ajuda", "controles", "opcoes"]
 		# aproveita a janela inteira do navegador, mesmo sem ser multiplo exato
 		get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	Controles.carregar()
@@ -81,6 +92,13 @@ func _ready() -> void:
 	topo = Node2D.new()
 	topo.draw.connect(_desenhar)
 	add_child(topo)
+	# robo ampliado da tela de ajuda
+	lupa = Node2D.new()
+	lupa.position = Ajuda.PES
+	lupa.scale = Vector2.ONE * Ajuda.ZOOM
+	lupa.visible = false
+	lupa.draw.connect(func(): DesenhoMecha.desenhar(lupa, _boneco(0, Ajuda.MONTAGEM), Vector2.ZERO, t))
+	topo.add_child(lupa)
 	if Rede.existe():
 		rede = Rede.new()
 		if rede.convite().length() == 5: _entrar_sala(rede.convite())
@@ -104,7 +122,71 @@ func _ler(j: int) -> int:
 		if y > .4: c |= S.BAIXO
 		for i in Controles.ACOES.size():
 			if Controles.ativo(d, Controles.botoes[q][i]): c |= 1 << i
+	if j == eu and estado in [CONTAGEM, LUTA, FIM_ROUND]: c |= _ler_mouse(c)
 	return c
+
+## Botoes e direcao que vem do mouse. A direcao sai do ombro do robo ate o ponteiro.
+func _ler_mouse(c: int) -> int:
+	_mouse_quieto += 1
+	# quem voltou a atirar pelo teclado ou pelo controle nao quer mais a mira do mouse
+	if c & (S.TIRO[0] | S.TIRO[1] | S.TIRO[2] | S.TIRO[3]) and _mouse_quieto > 120:
+		mouse = false
+		_mouse_andou = 0
+	var b := sim.corpo(eu)
+	if mouse_arma > 1 and (sim.a_pe(eu) or b.armas[mouse_arma].id == ""): mouse_arma = 1
+	var v := vistas[eu]
+	v.mouse = mouse
+	v.mouse_em = mouse_pos - caixas[eu].position
+	v.mouse_arma = mouse_arma
+	var toque := _clique
+	_clique = 0
+	if not mouse: return 0
+	var d := v.mouse_em - (Vector2(sim.ombro(b)) / S.U - v.cam)
+	if d.length() > 5: _mouse_dir = posmod(roundi(d.angle() / TAU * S.VOLTA), S.VOLTA)
+	var r := S.MIRAR | _mouse_dir << S.MIRA_BIT
+	if toque & 1 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): r |= S.TIRO[0]
+	if toque & 2 or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): r |= S.TIRO[mouse_arma]
+	return r
+
+func _mexer_mouse(ev: InputEventMouse) -> void:
+	mouse_pos = ev.position
+	if not estado in [CONTAGEM, LUTA, FIM_ROUND] or pausa: return
+	if ev is InputEventMouseMotion:
+		# um esbarrao no mouse nao tira a mira de quem joga no teclado
+		_mouse_andou += ev.relative.length()
+		if _mouse_andou > 40: mouse = true
+	elif ev is InputEventMouseButton and ev.pressed:
+		mouse = true
+		match ev.button_index:
+			MOUSE_BUTTON_LEFT: _clique |= 1
+			MOUSE_BUTTON_RIGHT: _clique |= 2
+			MOUSE_BUTTON_WHEEL_UP: _girar_arma(-1)
+			MOUSE_BUTTON_WHEEL_DOWN: _girar_arma(1)
+	_mouse_quieto = 0
+
+## Rodinha: escolhe a arma do clique direito, pulando o que o robo nao tem
+func _girar_arma(d: int) -> void:
+	if sim.a_pe(eu): return
+	var m := sim.corpo(eu)
+	for k in 3:
+		mouse_arma = posmod(mouse_arma - 1 + d, 3) + 1
+		if mouse_arma == 1 or m.armas[mouse_arma].id != "": break
+	som.tocar("menu")
+
+## Tira um item do saco; o saco so enche de novo quando esvazia, e nunca repete em seguida
+func _sortear(nome: String, opcoes: Array) -> Variant:
+	var s: Array = _sacos.get(nome, [])
+	if s.is_empty():
+		s = opcoes.duplicate()
+		s.shuffle()
+		if s.size() > 1 and _sacos.has(nome + "!") and s.back() == _sacos[nome + "!"]: s.reverse()
+	var x: Variant = s.pop_back()
+	_sacos[nome] = s
+	_sacos[nome + "!"] = x
+	return x
+
+func _fase_da_vez() -> int:
+	return fase if fase < Fases.TABELA.size() else int(_sortear("fase", range(Fases.TABELA.size())))
 
 ## Um so controle: J1 contra o robo, J2 em dupla
 func _controle(j: int) -> int:
@@ -117,11 +199,19 @@ func _botao(j: int, acao: int) -> String:
 	var q := 0 if online else j
 	return Controles.nome_botao(Controles.botoes[q][acao]) if _controle(j) >= 0 else Controles.nome_tecla(Controles.teclas[q][acao])
 
+## START e SELECT pausam, menos se o jogador deu outra funcao a eles
+func _pausar_no_controle(b: int) -> void:
+	if not estado in [CONTAGEM, LUTA]: return
+	if pausa and b == JOY_BUTTON_Y: _ir_menu()
+	elif b in [JOY_BUTTON_START, JOY_BUTTON_BACK] and not Controles.botoes[0].has(b) and (online or not Controles.botoes[1].has(b)): pausa = not pausa
+
 func _input(ev: InputEvent) -> void:
 	if ouvindo:
 		_ouvir(ev)
 		return
-	if ev is InputEventJoypadButton and ev.pressed and estado in [CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA]:
+	if ev is InputEventMouse: _mexer_mouse(ev)
+	if ev is InputEventJoypadButton and ev.pressed: _pausar_no_controle(ev.button_index)
+	if ev is InputEventJoypadButton and ev.pressed and estado in [CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA]:
 		var m := {JOY_BUTTON_DPAD_LEFT: S.ESQ, JOY_BUTTON_DPAD_RIGHT: S.DIR, JOY_BUTTON_DPAD_UP: S.CIMA, JOY_BUTTON_DPAD_DOWN: S.BAIXO, JOY_BUTTON_A: S.PULO}
 		menu_novo |= m.get(ev.button_index, 0)
 		if ev.button_index == JOY_BUTTON_B: _ir_menu()
@@ -181,6 +271,7 @@ func _physics_process(_d: float) -> void:
 			FASE: _escolher_fase(geral)
 			CONTROLES: _controles(fixo)
 			OPCOES: _opcoes(geral)
+			AJUDA: _ajuda(geral)
 			ONLINE: _online(geral)
 			CODIGO:
 				if fixo & S.PULO and codigo.length() == 5: _entrar_sala(codigo)
@@ -198,11 +289,26 @@ func _physics_process(_d: float) -> void:
 					else: _ir_menu()
 	_ambiente()
 	for k in 2: caixas[k].visible = estado in [CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA] and (not online or k == eu)
+	lupa.visible = estado == AJUDA and lin == 0
+	lupa.queue_redraw()
 	topo.queue_redraw()
+	# na luta, o ponteiro vira a mira desenhada pelo jogo
+	var modo := Input.MOUSE_MODE_HIDDEN if _mirando() else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != modo: Input.mouse_mode = modo
+
+func _mirando() -> bool:
+	return mouse and not pausa and estado in [CONTAGEM, LUTA, FIM_ROUND]
+
+func _ajuda(n: int) -> void:
+	var d := int(n & (S.DIR | S.PULO | S.TIRO[0]) != 0) - int(n & S.ESQ != 0)
+	if d == 0: return
+	som.tocar("menu")
+	if n & (S.PULO | S.TIRO[0]) and lin == Ajuda.PAGINAS - 1: _ir_menu()
+	else: lin = posmod(lin + d, Ajuda.PAGINAS)
 
 func _ambiente() -> void:
 	var em_luta := estado in [CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA]
-	if em_luta or (estado == GARAGEM and ajuste): som.musica(Fases.TABELA[fase_atual].tema)
+	if em_luta or (estado == GARAGEM and ajuste): som.musica(musica_luta)
 	else: som.musica("menu")
 	som.baixa = pausa and not online or estado in [GARAGEM, FIM_PARTIDA] and ajuste
 	for j in 2: som.jato[j] = estado == LUTA and (online or not pausa) and sim.corpo(j).jato
@@ -221,6 +327,9 @@ func _menu(n: int) -> void:
 				col = 0
 			"opcoes":
 				estado = OPCOES
+				lin = 0
+			"ajuda":
+				estado = AJUDA
 				lin = 0
 			"online":
 				estado = ONLINE
@@ -535,14 +644,14 @@ func _garagem(novo: Array) -> void:
 		pronto[1 - eu] = prontos.has(rodada)
 		# quem criou a sala sorteia e da a largada; o outro comeca ao receber
 		if eu == 0 and pronto[0] and pronto[1]:
-			var f := fase if fase < Fases.TABELA.size() else randi() % Fases.TABELA.size()
+			var f := _fase_da_vez()
 			var semente := randi() & 0xffffff
 			rede.enviar({"t": "inicio", "r": rodada, "f": f, "s": semente, "m": montagem[0]})
 			_comecar_online(f, semente)
 	elif pronto[0] and pronto[1]: _comecar()
 
 func _comecar() -> void:
-	_abrir_luta(fase if fase < Fases.TABELA.size() else randi() % Fases.TABELA.size(), randi() & 0xffffff)
+	_abrir_luta(_fase_da_vez(), randi() & 0xffffff)
 
 func _comecar_online(f: int, semente: int) -> void:
 	montagem[1 - eu] = prontos[rodada]
@@ -553,6 +662,9 @@ func _comecar_online(f: int, semente: int) -> void:
 
 func _abrir_luta(f: int, semente: int) -> void:
 	fase_atual = f
+	musica_luta = _sortear("musica", Som.DE_LUTA)
+	mouse_arma = 1
+	for v in vistas: v.mouse = false
 	sim = S.new(montagem[0], montagem[1], semente, fase_atual)
 	for i in 2:
 		# online cada um ve so o proprio robo, na tela inteira
@@ -707,13 +819,13 @@ func _desenhar() -> void:
 				mont.append(tipos[k])
 				var b := _boneco(k % 2, mont)
 				b.face = 1 if k < 3 else -1
-				b.mira = 0 if k < 3 else 16
+				b.mira = 0 if k < 3 else 64
 				DesenhoMecha.desenhar(topo, b, Vector2(80 + k * 120, 252), t)
 				_txt(Chassis.TABELA[tipos[k]].nome, 80 + k * 120, 259, Color("c9d2d9"))
 			for i in itens.size():
 				var s := opcao == i
-				_txt(ITENS[itens[i]], 320, 113 + i * 14, Color("ffef9a") if s else Color("8a8fa8"))
-				if s: _txt(">", 242, 113 + i * 14, Color("ffef9a"))
+				_txt(ITENS[itens[i]], 320, 115 + i * 13, Color("ffef9a") if s else Color("8a8fa8"))
+				if s: _txt(">", 242, 115 + i * 13, Color("ffef9a"))
 			for j in 2:
 				var n := func(k: int) -> String: return Controles.nome_tecla(Controles.teclas[j][k])
 				var x := 165 + j * 310
@@ -726,6 +838,9 @@ func _desenhar() -> void:
 		FASE: _desenhar_fase()
 		CONTROLES: _desenhar_controles()
 		OPCOES: _desenhar_opcoes()
+		AJUDA:
+			_fundo("ind", .78)
+			Ajuda.desenhar(topo, lin, t)
 		ONLINE, CODIGO, ESPERA: _desenhar_online()
 		GARAGEM:
 			_fundo(Fases.TABELA[fase % Fases.TABELA.size()].tema)
@@ -755,12 +870,22 @@ func _desenhar() -> void:
 				_txt(("ESPERANDO O RIVAL ACEITAR..." if revanche[eu] else ("O RIVAL QUER REVANCHE!   PULO: ACEITAR" if revanche[1 - eu] else "PULO: REVANCHE")) if online else "PULO: VOLTAR AO MENU", 320, 240)
 				if online: _txt("ESC: SAIR", 320, 258, Color("c9d2d9"))
 			if online: _desenhar_sinal()
+			if _mirando(): _desenhar_mira()
 	if pausa:
 		topo.draw_rect(Rect2(0, 0, 640, 360), Color(0, 0, 0, .6))
 		_txt("SAIR DA LUTA?" if online else "PAUSA", 320, 140, Color("ffd24a"), 4)
 		_txt("ESC: CONTINUAR     BACKSPACE: " + ("SAIR" if online else "MENU"), 320, 200)
+		if not Input.get_connected_joypads().is_empty(): _txt("NO CONTROLE:   START: CONTINUAR     Y: " + ("SAIR" if online else "MENU"), 320, 240, Color("c9d2d9"))
 		if online: _txt("A LUTA NÃO PARA!", 320, 180, Color("ff6a4a"))
 		_txt("BAIXO + PULO: DESCER DA PLATAFORMA", 320, 220, Color("c9d2d9"))
+
+func _desenhar_mira() -> void:
+	var p := mouse_pos.round()
+	for k in 2:
+		var cor: Color = [Color("0d0d15"), Color("ffef9a")][k]
+		topo.draw_arc(p, 7, 0, TAU, 20, cor, 3 - k * 2)
+		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]: topo.draw_line(p + d * 5, p + d * 11, cor, 3 - k * 2)
+	topo.draw_rect(Rect2(p - Vector2.ONE, Vector2(2, 2)), Color("ff6a4a"))
 
 func _painel_garagem(j: int) -> void:
 	var x := 12 + j * 314

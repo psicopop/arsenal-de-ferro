@@ -94,7 +94,7 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 	if vazio: by = 3
 	# as pecas foram posicionadas para um robo de 46 px de altura
 	var o := Vector2(0, by + 46 - alt)
-	var incl := .22 if m.investida > 0 or m.corte > 0 or (m.voo and m.vx * f > 200) else 0.0
+	var incl := .22 if m.soco > 0 or m.corte > 0 or (m.voo and m.vx * f > 200) else 0.0
 	var v := Vector2(Simulacao.vetor(m.mira))
 	var ang := _raiz.basis_xform_inv(v).angle()
 	match m.ch:
@@ -111,6 +111,7 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 		var id: String = m.armas[1].id
 		var ae := .55
 		if m.escudo: ae = 0.0
+		elif id == "" and m.soco > 0 and m.armas[0].id != "": ae = 0.0
 		elif id == "espada":
 			ae = -.9
 			if m.prep > 0 and m.prep_slot == 1: ae = -2.3
@@ -156,6 +157,10 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 	if m.braco[0] > 0:
 		var id: String = m.armas[0].id
 		var ad := ang if id != "" else .8
+		# soco: o braco vazio estica para a frente
+		if id == "" and m.soco > 0:
+			ad = 0.0
+			ombro.x += minf(m.soco, 11 - m.soco) * 2
 		if vazio: ad = 1.0
 		if id != "": ombro -= Vector2.from_angle(ang) * clampf((m.rec[0] - int(Armas.TABELA[id].recarga) + 8) * .6, 0, 5)
 		_peca(ci, j + "_braco", ombro, Vector2(2, 4), ad, cor)

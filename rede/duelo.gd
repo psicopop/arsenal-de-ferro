@@ -109,7 +109,7 @@ func receber(txt: String) -> void:
 	var i := int(p[1])
 	if p[6] != "":
 		for b in p[6].split(","):
-			if i == deles.size() and i < atual + 200: deles.append(b.hex_to_int() & 4095)
+			if i == deles.size() and i < atual + 200: deles.append(b.hex_to_int() & Simulacao.TUDO)
 			i += 1
 	var k := int(p[4])
 	if k > 0 and _somas.has(k):
