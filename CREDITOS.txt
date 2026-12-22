@@ -1,0 +1,15 @@
+Todo o audio e CC0 (uso livre), baixado de opengameart.org.
+musica/menu.ogg   Friendly Talk On a Robotic Battlefield, illin          /content/friendly-talk-on-a-robotic-battlefield-looped
+musica/posto.mp3  Open Warfare, Ruskerdax                                /content/open-warfare
+musica/ind.ogg    Final Stand (phase 1.3), Centurion_of_war              /node/167411
+musica/city.mp3   Savage Ambush, Ruskerdax                               /content/savage-ambush
+musica/city2.ogg  Fast fight / battle music, Ville Nousiainen (Xythe)    /content/fast-fight-battle-music
+sons/sword*       StarNinjas                                             /content/20-sword-sound-effects-attacks-and-clashes
+sons/ (demais)    Kenney, www.kenney.nl                                  /content/sci-fi-sounds
+
+Cenarios (ind_*, city_*, city2_*), explosoes (exp*) e as beiradas de blocos_city2:
+Luis Zuno (@ansimuz), ansimuz.com. CC0 / uso livre.
+https://opengameart.org/content/industrial-parallax-background
+https://opengameart.org/content/warped-city
+https://opengameart.org/content/warped-city-2
+https://opengameart.org/content/animated-explosions
