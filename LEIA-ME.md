@@ -21,3 +21,12 @@ Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat
 2. Coloque `windows_release_x86_64.exe`, do pacote oficial de exportação do Godot 4.8, em `ferramentas/modelos/` (essa pasta não vai para o GitHub).
 3. `godot --headless --path . --export-release Windows versoes/ArsenalDeFerro.exe`
 4. Junte no `.zip`: o jogo, `docs/COMO-JOGAR.txt`, os créditos e as licenças do Godot (`ferramentas/licencas.gd`).
+
+## Versão web
+
+Fica em https://psicopop.github.io/arsenal-de-ferro/ e vem do ramo `gh-pages`, que só tem os arquivos prontos.
+
+1. Coloque `web_nothreads_release.zip`, do pacote oficial de exportação do Godot 4.8, em `ferramentas/modelos/`.
+2. `godot --headless --path . --export-release Web versoes/web/index.html`
+3. Para testar: `python -m http.server 8060 --directory versoes/web` e abra http://localhost:8060
+4. Envie o conteúdo de `versoes/web`, os créditos, as licenças e um arquivo vazio `.nojekyll` para o ramo `gh-pages`.

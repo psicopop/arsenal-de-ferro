@@ -11,6 +11,7 @@ var contra_robo := true
 var pausa := false
 var ajuste := false       # garagem entre rounds: so uma peca
 var opcao := 0
+var opcoes_menu := 5       # no navegador nao ha "sair do jogo"
 var fase := 0             # Fases.TABELA.size() = aleatoria
 var fase_atual := 0
 var menu_novo := 0        # teclas fixas apertadas neste passo
@@ -39,6 +40,10 @@ var topo: Node2D
 var auto := [-1, -1]      # comandos forcados pelos testes
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		opcoes_menu = 4
+		# aproveita a janela inteira do navegador, mesmo sem ser multiplo exato
+		get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	Controles.carregar()
 	Opcoes.carregar()
 	som = Som.new()
@@ -169,7 +174,7 @@ func _ambiente() -> void:
 
 func _menu(n: int) -> void:
 	if n & (S.CIMA | S.BAIXO):
-		opcao = posmod(opcao + (1 if n & S.BAIXO else -1), 5)
+		opcao = posmod(opcao + (1 if n & S.BAIXO else -1), opcoes_menu)
 		som.tocar("menu")
 	if n & (S.PULO | S.TIRO[0]):
 		som.tocar("ok")
@@ -427,7 +432,7 @@ func _desenhar() -> void:
 				b.mira = 0 if k < 3 else 16
 				DesenhoMecha.desenhar(topo, b, Vector2(80 + k * 120, 252), t)
 				_txt(Chassis.TABELA[tipos[k]].nome, 80 + k * 120, 259, Color("c9d2d9"))
-			for i in 5:
+			for i in opcoes_menu:
 				var s := opcao == i
 				_txt(["1 JOGADOR CONTRA ROBÔ", "2 JOGADORES", "CONTROLES", "OPÇÕES", "SAIR DO JOGO"][i], 320, 113 + i * 14, Color("ffef9a") if s else Color("8a8fa8"))
 				if s: _txt(">", 242, 113 + i * 14, Color("ffef9a"))

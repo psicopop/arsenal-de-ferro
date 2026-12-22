@@ -69,7 +69,9 @@ static func ativo(dispositivo: int, botao: int) -> bool:
 	return v > .5 if botao % 2 else v < -.5
 
 static func nome_tecla(k: int) -> String:
-	var real := DisplayServer.keyboard_get_keycode_from_physical(k) if DisplayServer.get_name() != "headless" else k
+	# o navegador nao sabe traduzir a posicao da tecla
+	var traduz := DisplayServer.get_name() != "headless" and not OS.has_feature("web")
+	var real := DisplayServer.keyboard_get_keycode_from_physical(k) if traduz else k
 	var n := OS.get_keycode_string(real if real else k).to_upper()
 	if NOMES.has(n): return NOMES[n]
 	return n if n != "" and Letras.tem(n) else "TECLA %d" % (k & 0xffff)

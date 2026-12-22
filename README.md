@@ -4,6 +4,10 @@ Duelo de robôs em 2D, no estilo dos jogos de Super Nintendo, em que você monta
 
 ![Uma luta em tela dividida](docs/luta.png)
 
+## Jogar no navegador
+
+**[Clique aqui para jogar](https://psicopop.github.io/arsenal-de-ferro/)**, sem baixar nada. Precisa de teclado ou controle de videogame, então não funciona no celular. A primeira abertura pode demorar um pouco.
+
 ## Baixar e jogar (Windows)
 
 1. Baixe o `.zip` na [página de versões](https://github.com/psicopop/arsenal-de-ferro/releases/latest).
