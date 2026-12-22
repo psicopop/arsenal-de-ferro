@@ -2,12 +2,12 @@ class_name Controles extends RefCounted
 ## Teclas e botoes de cada jogador, salvos em user://controles.cfg.
 ## Controle: 0-99 = botao; 100 + eixo * 2 (+1 se positivo) = gatilho ou analogico.
 static var arquivo := "user://controles.cfg"
-const ACOES := ["ESQUERDA", "DIREITA", "CIMA", "BAIXO", "PULO / JATO", "ARMA DIREITA", "ARMA ESQUERDA", "ARMA COSTAS", "UTILITÁRIO", "TRAVAR / BOLA", "SAIR / ENTRAR"]
+const ACOES := ["ESQUERDA", "DIREITA", "CIMA", "BAIXO", "PULO / JATO", "ARMA DIREITA", "ARMA ESQUERDA", "ARMA COSTAS", "UTILITÁRIO", "TRAVAR / BOLA", "SAIR / ENTRAR", "ESPECIAL"]
 const TECLAS_PADRAO := [
-	[KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_F, KEY_G, KEY_H, KEY_R, KEY_Q, KEY_T],
-	[KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_M, KEY_J, KEY_K, KEY_L, KEY_U, KEY_N, KEY_I]]
+	[KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_F, KEY_G, KEY_H, KEY_R, KEY_Q, KEY_T, KEY_E],
+	[KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_M, KEY_J, KEY_K, KEY_L, KEY_U, KEY_N, KEY_I, KEY_O]]
 const BOTOES_PADRAO := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_A,
-	JOY_BUTTON_X, JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER, 100 + JOY_AXIS_TRIGGER_LEFT * 2 + 1]
+	JOY_BUTTON_X, JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER, 100 + JOY_AXIS_TRIGGER_LEFT * 2 + 1, 100 + JOY_AXIS_TRIGGER_RIGHT * 2 + 1]
 const NOMES := {"SPACE": "ESPAÇO", "LEFT": "SETA ESQ.", "RIGHT": "SETA DIR.", "UP": "SETA CIMA", "DOWN": "SETA BAIXO", "BACKSPACE": "APAGAR", "COMMA": "VÍRGULA", "PERIOD": "PONTO", "SEMICOLON": "PONTO E VÍRG.", "SLASH": "BARRA"}
 const BOTOES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "SELECT", 6: "START", 7: "ANALÓG. ESQ.", 8: "ANALÓG. DIR.", 9: "LB", 10: "RB", 11: "CRUZ CIMA", 12: "CRUZ BAIXO", 13: "CRUZ ESQ.", 14: "CRUZ DIR."}
 
@@ -29,12 +29,24 @@ static func carregar(arq := arquivo) -> void:
 	restaurar()
 	var c := ConfigFile.new()
 	if c.load(arq) != OK: return
+	var usadas := []
+	for j in 2: usadas.append_array(c.get_value("jogador%d" % (j + 1), "teclas", []))
 	for j in 2:
 		var t = c.get_value("jogador%d" % (j + 1), "teclas", [])
 		var b = c.get_value("jogador%d" % (j + 1), "botoes", [])
-		# arquivo estragado ou antigo: fica o padrao
+		# arquivo da versao 0.1.0, sem a habilidade: mantem as escolhas e acrescenta um botao livre
+		if t is Array and t.size() == ACOES.size() - 1:
+			t.append(_livre([TECLAS_PADRAO[j][-1], KEY_C, KEY_V, KEY_B, KEY_P, KEY_Y], usadas))
+			usadas.append(t[-1])
+		if b is Array and b.size() == ACOES.size() - 1: b.append(_livre([BOTOES_PADRAO[-1], JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], b))
+		# arquivo estragado: fica o padrao
 		if _ok(t): teclas[j] = t
 		if _ok(b): botoes[j] = b
+
+static func _livre(opcoes: Array, usadas: Array) -> int:
+	for x in opcoes:
+		if not x in usadas: return x
+	return opcoes[0]
 
 static func _ok(v) -> bool:
 	return v is Array and v.size() == ACOES.size() and v.all(func(x): return x is int)

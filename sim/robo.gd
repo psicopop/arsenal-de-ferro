@@ -14,6 +14,8 @@ var nivel: Dictionary
 var _hist := []
 var _rota := PackedVector2Array()
 var _rota_t := 0
+var _atravessa := false    # o caminho desce por dentro da plataforma
+var _reto := false         # o caminho segue na vertical, sem virar
 var _mov := 0
 var _mov_t := 0
 var _preso_t := 0
@@ -95,6 +97,8 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	var alinhado := barreira != 1 and erro < folga and dist < 420
 
 	# ---- para onde ir
+	_atravessa = false
+	_reto = false
 	var alvo := _objetivo(sim, eu, m, ids)
 	var dir := Vector2i.ZERO
 	var curto: bool = ids[0] in ["", "escopeta"] and ids[2] == ""
@@ -115,6 +119,12 @@ func pensar(sim: Simulacao, eu: int) -> int:
 		_soltar -= 1
 		dir = Vector2i(_soltar_lado, -1 if _soltar > 12 else 0)
 
+	if _atravessa and dir.y > 0 and _soltar <= 0 and m.prep == 0 and sim.pode_descer(m): return _atravessar(m)
+	# a Aranha so agarra a parede se empurrar contra ela
+	if m.ch == "aranha" and _reto and dir.y < 0 and _soltar <= 0 and m.agarra == 0:
+		for l in [-1, 1]:
+			if sim.solido(m.x + l * (m.ml + 14 * U), m.y - m.alt / 2) or sim.solido(m.x + l * (m.ml + 14 * U), m.y - m.alt - 20 * U): dir.x = l
+
 	# ---- mover
 	var c := 0
 	if dir.x: c |= Simulacao.DIR if dir.x > 0 else Simulacao.ESQ
@@ -124,12 +134,21 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	elif nivel.esquiva > 0 and _perigo(sim, eu, m) and rng.randf() < nivel.esquiva * .12: _pular = 16
 	if _pular > 0 and m.ch != "aereo" and m.energia > 250 and not (m.chao and m.ant & Simulacao.PULO): c |= Simulacao.PULO
 
+	# ---- habilidade
+	if m.ant & Simulacao.ESPECIAL == 0 or m.ch == "tanque":
+		var h := _habilidade(sim, eu, m, r, dx, dy, dist, alinhado and barreira == 0, ids)
+		if h and m.ch == "tanque":
+			# fincado: so mira e atira
+			return _mirar(w) | h | (Simulacao.TIRO[0] if ids[0] != "" else 0) | (Simulacao.TIRO[2] if ids[2] == "misseis" else 0)
+		if h: return (_virar(c, dx) if m.ch == "aereo" else (_mirar(w) if m.ch == "aranha" else c)) | h
+
 	# ---- abrir caminho em caixotes
 	if m.ch == "esfera":
 		# rola para viajar; levanta para lutar
 		if dist > 200 and dir.x and dir.y >= 0 and not alinhado: return (c & ~Simulacao.PULO) | Simulacao.TRAVA
 	var abre := _caixote(sim, m, dir)
-	if abre and (barreira != 0 or not alinhado):
+	# agarrada, a Aranha olha para fora da parede: so abre o que estiver acima
+	if abre and (abre == 2 or absi(m.agarra) != 1) and (barreira != 0 or not alinhado):
 		c &= ~(Simulacao.CIMA | Simulacao.BAIXO)
 		if abre == 2: c = (c & ~(Simulacao.ESQ | Simulacao.DIR)) | Simulacao.CIMA
 		if ids[0] != "": return c | Simulacao.TIRO[0]
@@ -171,6 +190,24 @@ func pensar(sim: Simulacao, eu: int) -> int:
 		elif w.y < -60: c |= Simulacao.CIMA
 		if dir.x != signi(w.x) and m.ch != "esfera" or curto and dist < 40: c |= Simulacao.TRAVA
 	return c
+
+func _mirar(w: Vector2i) -> int:
+	return (Simulacao.DIR if w.x > 60 else (Simulacao.ESQ if w.x < -60 else 0)) | (Simulacao.BAIXO if w.y > 60 else (Simulacao.CIMA if w.y < -60 else 0))
+
+## Devolve o botao ESPECIAL na hora em que a habilidade deste chassi ajuda
+func _habilidade(sim: Simulacao, eu: int, m: Dictionary, r: Dictionary, dx: int, dy: int, dist: int, vendo: bool, ids: Array) -> int:
+	if m.pane or m.esp > 0 or m.energia < int(Chassis.TABELA[m.ch].esp.energia) + 100: return 0
+	var sorte: float = nivel.especial
+	var usa := false
+	match m.ch:
+		"padrao": usa = nivel.esquiva > 0 and _perigo(sim, eu, m) and rng.randf() < nivel.esquiva * .1
+		"tanque":
+			# finca quando esta mirando de longe; solta se perder a mira
+			usa = vendo and m.chao and dist > 80 and (ids[0] in ["rifle", "canhao", "laser"] or ids[2] == "misseis") and (m.esp_t > 0 or (m.energia > 600 and rng.randf() < sorte * 2))
+		"aranha": usa = vendo and dist < 220 and r.get("lento", 1) == 0 and rng.randf() < sorte * 2
+		"esfera": usa = dist < 75 and rng.randf() < sorte * 2 or nivel.esquiva > 0 and _perigo(sim, eu, m) and rng.randf() < nivel.esquiva * .04
+		"aereo": usa = vendo and not m.chao and dy > 15 and dy < 110 and absi(dx) > 30 and absi(dx) < 150 and absi(absi(dx) - dy * 13 / 10) < 45 and rng.randf() < sorte * 4
+	return Simulacao.ESPECIAL if usa else 0
 
 func _virar(c: int, dx: int) -> int:
 	return (c & ~15) | (Simulacao.DIR if dx > 0 else Simulacao.ESQ)
@@ -229,12 +266,16 @@ func _seguir(sim: Simulacao, b: Dictionary, tipo: String, alvo: Array) -> Vector
 		if q < perto:
 			perto = q
 			i = k
+	_reto = false
+	_atravessa = false
 	if _rota.is_empty(): return Vector2i(signi(alvo[0] - b.x), 0)
 	var p := _rota[mini(i + 1, _rota.size() - 1)]
+	_atravessa = p.x == _rota[i].x and p.y > _rota[i].y + 1
 	var longe := _rota[mini(i + 3, _rota.size() - 1)]
+	_reto = absf(longe.x - p.x) < 1 or longe.y < p.y - 1
 	var dir := Vector2i.ZERO
 	# numa subida reta, fica na coluna; so vira quando o caminho virar
-	var ex := (p.x if absf(longe.x - p.x) < 1 or longe.y < p.y - 1 else longe.x) - aqui.x
+	var ex := (p.x if _reto else longe.x) - aqui.x
 	if absf(ex) > .3: dir.x = 1 if ex > 0 else -1
 	if minf(p.y, longe.y) < aqui.y - .4: dir.y = -1
 	elif longe.y > aqui.y + .9: dir.y = 1
@@ -255,14 +296,22 @@ func _subir(m: Dictionary, dir: Vector2i) -> int:
 			if dir.y < 0:
 				c |= Simulacao.CIMA
 				if m.chao and not (m.ant & Simulacao.PULO): c |= Simulacao.PULO
+			elif absi(m.agarra) == 1 and dir.x == -m.agarra:
+				# o caminho sai da parede: solta
+				if not (m.ant & Simulacao.PULO): c |= Simulacao.PULO
+			elif absi(m.agarra) == 1 and dir.x == m.agarra and dir.y == 0: c |= Simulacao.CIMA   # falta passar da beirada
 			elif dir.y > 0:
 				if absi(m.agarra) == 1: c |= Simulacao.BAIXO
 				elif m.agarra == 2 and not (m.ant & Simulacao.PULO): c |= Simulacao.PULO
 		_:
 			# espera juntar energia antes de uma subida
-			if m.chao: _recarrega = int(Chassis.TABELA[m.ch].jato) > 0 and m.energia < 650
+			if m.chao: _recarrega = int(Chassis.TABELA[m.ch].jato) > 0 and m.energia < (950 if m.ch == "tanque" else 650)
 			if dir.y < 0 and not _recarrega and not (m.chao and m.ant & Simulacao.PULO): c |= Simulacao.PULO
 	return c
+
+## BAIXO + PULO, soltando o botao antes se ele ja estava apertado
+func _atravessar(b: Dictionary) -> int:
+	return Simulacao.BAIXO | (0 if b.ant & Simulacao.PULO else Simulacao.PULO)
 
 func _destravar(b: Dictionary, dir: Vector2i) -> void:
 	_preso_t += 1
@@ -315,8 +364,13 @@ func _a_pe(sim: Simulacao, eu: int) -> int:
 	var k := _vazio(sim, p, 999)
 	var c := 0
 	var dir: Vector2i
+	_atravessa = false
 	if k < 0: _larguei = -1
-	if k >= 0: dir = _seguir(sim, p, "piloto", [sim.e.mechas[k].x, sim.e.mechas[k].y])
+	if k >= 0 and ali >= 0:
+		# dois robos juntos: passa para o lado do que interessa
+		dir = Vector2i(signi(sim.e.mechas[k].x - sim.e.mechas[ali].x), 0)
+		if dir.x == 0: _larguei = -1
+	elif k >= 0: dir = _seguir(sim, p, "piloto", [sim.e.mechas[k].x, sim.e.mechas[k].y])
 	else:
 		dir = Vector2i(1 if p.x > r.x else -1, -1 if p.energia > 500 else 0)
 		if rng.randf() < nivel.gatilho * .5: c |= Simulacao.TIRO[0]
@@ -324,6 +378,11 @@ func _a_pe(sim: Simulacao, eu: int) -> int:
 	if _soltar > 0:
 		_soltar -= 1
 		dir = Vector2i(_soltar_lado, -1)
+	if _atravessa and dir.y > 0 and _soltar <= 0 and sim.pode_descer(p): return _atravessar(p)
+	# caixote ou piso quebravel no caminho: abre com a pistola
+	var abre := _caixote(sim, p, dir)
+	if abre == 2: return Simulacao.CIMA | Simulacao.TIRO[0]
+	if abre == 1: c |= Simulacao.TIRO[0]
 	if dir.x: c |= Simulacao.DIR if dir.x > 0 else Simulacao.ESQ
 	if p.chao: _recarrega = p.energia < 700
 	if dir.y < 0 and not _recarrega and not p.pane and not (p.chao and p.ant & Simulacao.PULO): c |= Simulacao.PULO

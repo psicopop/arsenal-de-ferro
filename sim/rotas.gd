@@ -35,29 +35,47 @@ static func _montar(t: PackedByteArray, tipo: String) -> AStar2D:
 	# quantos blocos de ar ha sob os pes
 	var ar := PackedByteArray()
 	ar.resize(L * A)
+	# o mesmo, sem contar caixote: a Aranha pula pouco e ficava contando com um que ja quebrou
+	var ar_firme := PackedByteArray()
+	ar_firme.resize(L * A)
 	for x in range(1 + meia, L - 1 - meia):
-		var n := 9
+		var n := 30
+		var n2 := 30
 		for y in range(A - 2, 0, -1):
 			var chao := false
-			for dx in range(-meia, meia + 1): chao = chao or t[(y + 1) * L + x + dx] != 0
-			n = 0 if chao else mini(9, n + 1)
+			var firme := false
+			for dx in range(-meia, meia + 1):
+				chao = chao or t[(y + 1) * L + x + dx] != 0
+				firme = firme or t[(y + 1) * L + x + dx] == 1
+			n = 0 if chao else mini(30, n + 1)
 			ar[y * L + x] = n
-	var pulo: int = {"jato": 99, "piloto": 99, "tanque": 1, "aranha": 2}[tipo]
+			n2 = 0 if firme else mini(30, n2 + 1)
+			ar_firme[y * L + x] = n2 if tipo == "aranha" else n
+	# quantos blocos cada um sobe com uma carga de energia
+	var pulo: int = {"jato": 14, "piloto": 14, "tanque": 10, "aranha": 2}[tipo]
 	for y in range(altura, A - 1):
 		for x in range(1 + meia, L - 1 - meia):
 			var i := y * L + x
 			if custo[i] == 0: continue
 			var parede := false
 			var teto := false
+			# so conta parede solida: o caixote pode nao estar mais la
 			if tipo == "aranha":
-				for dy in altura: parede = parede or t[(y - dy) * L + x - 2] != 0 or t[(y - dy) * L + x + 2] != 0
-				for dx in range(-1, 2): teto = teto or t[(y - altura) * L + x + dx] != 0
+				for dy in altura: parede = parede or t[(y - dy) * L + x - 2] == 1 or t[(y - dy) * L + x + 2] == 1
+				for dx in range(-1, 2): teto = teto or t[(y - altura) * L + x + dx] == 1
 			for d in [-1, 1]:
-				if custo[i + d] and (ar[i] <= pulo or teto): g.connect_points(i, i + d, false)
+				# a Aranha que passou da beirada pisa em cima dela
+				var beira := tipo == "aranha" and t[(y + 1) * L + x + 2 * d] == 1
+				if custo[i + d] and (ar[i] <= pulo or teto or beira): g.connect_points(i, i + d, false)
 				if y + 1 < A - 1 and custo[i + L + d] == 1 and custo[i + d]: g.connect_points(i, i + L + d, false)
 			# nao desce por cima de caixote: do chao nao da para atirar para baixo
 			if custo[i + L] == 1: g.connect_points(i, i + L, false)
-			if custo[i - L] and (ar[i] < pulo or parede): g.connect_points(i, i - L, false)
+			# atravessa plataforma de 2 blocos com BAIXO + PULO
+			if ar_firme[i] == 0 and y + 2 + altura < A - 1 and custo[i + (2 + altura) * L] == 1:
+				var fina := true
+				for dx in range(-meia, meia + 1): fina = fina and t[(y + 1) * L + x + dx] != 2 and t[(y + 2) * L + x + dx] != 2
+				if fina: g.connect_points(i, i + (2 + altura) * L, false)
+			if custo[i - L] and (ar_firme[i] < pulo or parede): g.connect_points(i, i - L, false)
 	return g
 
 static func ponto(g: AStar2D, x: int, y: int) -> int:

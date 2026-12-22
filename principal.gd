@@ -66,7 +66,7 @@ func _ready() -> void:
 func _ler(j: int) -> int:
 	if auto[j] >= 0: return auto[j]
 	var c := 0
-	for i in 11:
+	for i in Controles.ACOES.size():
 		if Input.is_physical_key_pressed(Controles.teclas[j][i]): c |= 1 << i
 	var d := _controle(j)
 	if d >= 0:
@@ -77,7 +77,7 @@ func _ler(j: int) -> int:
 		if x > .4: c |= S.DIR
 		if y < -.4: c |= S.CIMA
 		if y > .4: c |= S.BAIXO
-		for i in 11:
+		for i in Controles.ACOES.size():
 			if Controles.ativo(d, Controles.botoes[j][i]): c |= 1 << i
 	return c
 
@@ -207,14 +207,14 @@ func _escolher_fase(n: int) -> void:
 
 func _controles(n: int) -> void:
 	if ouvindo: return
-	if n & S.CIMA: lin = posmod(lin - 1, 13)
-	if n & S.BAIXO: lin = posmod(lin + 1, 13)
+	if n & S.CIMA: lin = posmod(lin - 1, 14)
+	if n & S.BAIXO: lin = posmod(lin + 1, 14)
 	if n & S.ESQ: col = posmod(col - 1, 4)
 	if n & S.DIR: col = posmod(col + 1, 4)
 	if n & 15: som.tocar("menu")
 	if n & S.PULO:
-		if lin < 11: ouvindo = true
-		elif lin == 11:
+		if lin < 12: ouvindo = true
+		elif lin == 12:
 			Controles.restaurar()
 			Controles.salvar()
 			som.tocar("ok")
@@ -241,7 +241,7 @@ func _vibrar(j: int, fraco: float, forte: float, dur: float) -> void:
 
 ## Vibra o controle de quem esta perto de cada acontecimento
 func _sentir(lista: Array) -> void:
-	const FORCA := {"golpe": [.6, .9, .2], "braco": [.8, 1.0, .35], "destruido": [1.0, 1.0, .6], "explosao": [.5, .6, .2], "acerto": [.3, .15, .08], "pouso": [.2, .3, .08], "bloqueio": [.4, .1, .08], "prendeu": [.5, .5, .15]}
+	const FORCA := {"golpe": [.6, .9, .2], "braco": [.8, 1.0, .35], "destruido": [1.0, 1.0, .6], "explosao": [.5, .6, .2], "acerto": [.3, .15, .08], "pouso": [.2, .3, .08], "bloqueio": [.4, .1, .08], "prendeu": [.5, .5, .15], "pulso": [.6, .8, .2], "enroscou": [.4, .2, .15]}
 	for j in 2:
 		var b := sim.corpo(j)
 		var melhor := [0.0, 0.0, 0.0]
@@ -287,6 +287,7 @@ func _comecar() -> void:
 	sim = S.new(montagem[0], montagem[1], randi() & 0xffffff, fase_atual)
 	for v in vistas:
 		v.rotulo = _botao(v.eu, 10)
+		v.rotulo_esp = _botao(v.eu, 11)
 		v.iniciar(sim)
 	estado = CONTAGEM
 	relogio = 180
@@ -327,10 +328,10 @@ func _nome(j: int) -> String:
 	return "ROBÔ" if j == 1 and contra_robo else "JOGADOR %d" % (j + 1)
 
 func _fundo(tema := "city", escuro := .5) -> void:
-	Vista.fundo(topo, tema, Vector2(t * .25, 190), Rect2(0, 0, 640, 360))
+	Vista.fundo(topo, tema, Vector2(t * .25, 440), Rect2(0, 0, 640, 360))
 	topo.draw_rect(Rect2(0, 0, 640, 360), Color(.03, .03, .08, escuro))
 
-## Miniatura da arena: um ponto de 4 px por bloco
+## Miniatura da arena: um ponto de 3 px por bloco
 func _mini(f: int) -> ImageTexture:
 	if not minis.has(f):
 		var img := Image.create_empty(S.LARG, S.ALT, false, Image.FORMAT_RGBA8)
@@ -348,17 +349,17 @@ func _desenhar_fase() -> void:
 	var f := t / 40 % Fases.TABELA.size() if sorteio else fase
 	_fundo(Fases.TABELA[f].tema, .25)
 	_txt("ESCOLHA A FASE", 320, 20, Color("ffd24a"), 3)
-	var q := Rect2(128, 84, 384, 136)
+	var q := Rect2(176, 48, 288, 192)
 	topo.draw_rect(q.grow(4), Color("0d0d15"))
 	topo.draw_rect(q.grow(4), Color("ffd24a"), false, 1)
 	topo.draw_rect(q, Color("1c1f33"))
 	topo.draw_texture_rect(_mini(f), q, false)
 	_txt("<", 100, 144, Color("ffef9a"), 3)
 	_txt(">", 540, 144, Color("ffef9a"), 3)
-	topo.draw_rect(Rect2(128, 234, 384, 50), Color(.03, .03, .08, .75))
-	_txt("ALEATÓRIA" if sorteio else Fases.TABELA[f].nome, 320, 244, Color.WHITE, 2)
-	_txt("UMA FASE DIFERENTE POR ROUND" if sorteio else Fases.TABELA[f].desc, 320, 268, Color("c9d2d9"))
-	for k in Fases.TABELA.size() + 1: topo.draw_rect(Rect2(296 + k * 10, 294, 6, 4), Color("ffd24a") if k == fase else Color("474d5c"))
+	topo.draw_rect(Rect2(128, 248, 384, 42), Color(.03, .03, .08, .75))
+	_txt("ALEATÓRIA" if sorteio else Fases.TABELA[f].nome, 320, 253, Color.WHITE, 2)
+	_txt("UMA FASE DIFERENTE POR ROUND" if sorteio else Fases.TABELA[f].desc, 320, 274, Color("c9d2d9"))
+	for k in Fases.TABELA.size() + 1: topo.draw_rect(Rect2(296 + k * 10, 296, 6, 4), Color("ffd24a") if k == fase else Color("474d5c"))
 	if contra_robo:
 		var d: Dictionary = Robo.NIVEIS[Opcoes.v.dificuldade]
 		_txt("ROBÔ: " + d.nome, 320, 308, [Color("7dffd0"), Color("ffd24a"), Color("ff6a4a")][Opcoes.v.dificuldade], 1)
@@ -392,11 +393,11 @@ func _desenhar_controles() -> void:
 		var x := 236 + k * 106
 		if k % 2 == 0: _txt("JOGADOR %d" % (k / 2 + 1), x + 53, 38, COR_J[k / 2])
 		_txt(["TECLADO", "CONTROLE"][k % 2], x, 52, Color("8a8fa8"))
-	for i in 13:
-		var y := 68 + i * 19 + (6 if i > 10 else 0)
+	for i in 14:
+		var y := 68 + i * 19 + (6 if i > 11 else 0)
 		if i == lin: topo.draw_rect(Rect2(24, y - 5, 592, 17), Color(1, .82, .29, .14))
-		if i > 10:
-			_txt(["RESTAURAR PADRÃO", "VOLTAR"][i - 11], 320, y, Color("ffef9a") if i == lin else Color("c9d2d9"))
+		if i > 11:
+			_txt(["RESTAURAR PADRÃO", "VOLTAR"][i - 12], 320, y, Color("ffef9a") if i == lin else Color("c9d2d9"))
 			continue
 		_txt(Controles.ACOES[i], 34, y, Color.WHITE if i == lin else Color("c9d2d9"), 1, 0)
 		for k in 4:
@@ -436,7 +437,7 @@ func _desenhar() -> void:
 				_txt("JOGADOR %d" % (j + 1), x, 282, COR_J[j])
 				_txt("MOVER: %s %s %s %s" % [n.call(2), n.call(0), n.call(3), n.call(1)] if j == 0 else "MOVER: SETAS" if Controles.teclas[1][0] == KEY_LEFT else "MOVER: %s %s" % [n.call(0), n.call(1)], x, 296)
 				_txt("PULO: %s   ARMAS: %s %s %s %s" % [n.call(4), n.call(5), n.call(6), n.call(7), n.call(8)], x, 309)
-				_txt("TRAVAR: %s   SAIR DO ROBÔ: %s" % [n.call(9), n.call(10)], x, 322)
+				_txt("ESPECIAL: %s   TRAVAR: %s   SAIR: %s" % [n.call(11), n.call(9), n.call(10)], x, 322)
 			_txt("SETAS E ENTER TAMBÉM FUNCIONAM NOS MENUS", 320, 342, Color("8a8fa8"))
 			_txt("V" + str(ProjectSettings.get_setting("application/config/version")), 634, 346, Color("8a8fa8"), 1, 2)
 		FASE: _desenhar_fase()
@@ -457,6 +458,7 @@ func _desenhar() -> void:
 			_txt("%d" % placar[1], 358, 176, COR_J[1])
 			if estado == CONTAGEM:
 				_txt("%d" % ceili(relogio / 60.0), 320, 78, Color("ffd24a"), 4)
+				_txt("BAIXO + PULO: DESCER DA PLATAFORMA", 320, 122, Color("ffef9a"))
 			elif estado == LUTA and sim.e.tick < 45: _txt("LUTEM!", 320, 78, Color("ffd24a"), 4)
 			elif estado == FIM_ROUND:
 				_txt("EMPATE" if ultimo == 2 else "ROUND: " + _nome(ultimo), 320, 80, Color.WHITE if ultimo == 2 else COR_J[ultimo], 3)
@@ -470,6 +472,7 @@ func _desenhar() -> void:
 		topo.draw_rect(Rect2(0, 0, 640, 360), Color(0, 0, 0, .6))
 		_txt("PAUSA", 320, 140, Color("ffd24a"), 4)
 		_txt("ESC: CONTINUAR     BACKSPACE: MENU", 320, 200)
+		_txt("BAIXO + PULO: DESCER DA PLATAFORMA", 320, 220, Color("c9d2d9"))
 
 func _painel_garagem(j: int) -> void:
 	var x := 12 + j * 314
@@ -498,7 +501,8 @@ func _painel_garagem(j: int) -> void:
 			_txt("%d" % Armas.TABELA[id].custo, x + 292, y, Color.WHITE, 1, 2)
 	var atual: String = montagem[j][cursor[j]]
 	if not (j == 1 and contra_robo):
-		_txt(Chassis.TABELA[atual].desc if cursor[j] == 4 else Armas.TABELA[atual].desc if atual != "" else ("BRAÇO LIVRE: INVESTIDA E COLETA" if cursor[j] < 2 else "SEM EQUIPAMENTO"), x + 151, 248, Color("c9d2d9"))
+		_txt(Chassis.TABELA[atual].desc if cursor[j] == 4 else Armas.TABELA[atual].desc if atual != "" else ("BRAÇO LIVRE: INVESTIDA E COLETA" if cursor[j] < 2 else "SEM EQUIPAMENTO"), x + 151, 240 if cursor[j] == 4 else 248, Color("c9d2d9"))
+		if cursor[j] == 4: _txt(Chassis.TABELA[atual].esp.nome + ": " + Chassis.TABELA[atual].esp.desc, x + 151, 251, Color("7dffd0"))
 	var k := 0
 	for b in [["PONTOS", Armas.soma(montagem[j], "custo"), Armas.ORCAMENTO], ["PESO", Armas.soma(montagem[j], "peso"), int(Chassis.TABELA[montagem[j][4]].peso)], ["RECARGA DE ENERGIA", 100 - Armas.soma(montagem[j], "carga"), 100], ["BLINDAGEM", int(Chassis.TABELA[montagem[j][4]].vida), 1450]]:
 		var y := 265 + k * 13

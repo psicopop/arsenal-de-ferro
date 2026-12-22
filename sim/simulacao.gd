@@ -6,7 +6,8 @@ class_name Simulacao extends RefCounted
 const U := 256            # 1 pixel
 const T := 16 * U         # 1 bloco
 const LARG := 96
-const ALT := 34
+const ALT := 64
+const CAIXA_Y := 24        # altura (em blocos) de onde cai a caixa de municao
 const BOLA := 24 * U       # altura da Esfera rolando
 
 const ESQ := 1
@@ -17,6 +18,8 @@ const PULO := 16
 const TIRO := [32, 64, 128, 256]
 const TRAVA := 512
 const SAIR := 1024
+const ESPECIAL := 2048
+const FIRME := 12          # ticks fincado ate o Tanque ganhar o bonus
 
 const VIDA_PILOTO := 1      # um tiro mata
 const VIDA_BLOCO := 60
@@ -90,7 +93,7 @@ func _sorteio(n: int) -> int:
 static func _arena(f: Dictionary) -> PackedByteArray:
 	var t := PackedByteArray()
 	t.resize(LARG * ALT)
-	for r in [[0, 0, 48, 2, 1], [0, 0, 2, ALT, 1], [0, 30, 48, 4, 1]] + f.blocos:
+	for r in [[0, 0, 48, 2, 1], [0, 0, 2, ALT, 1], [0, ALT - 4, 48, 4, 1]] + f.blocos:
 		for y in range(r[1], r[1] + r[3]):
 			for x in range(r[0], r[0] + r[2]):
 				t[y * LARG + x] = r[4]
@@ -112,12 +115,13 @@ static func _mecha(montagem: Array, x: int, y: int, face: int, piloto: int) -> D
 		"espera": 0, "ant": 0, "escudo": false, "corte": 0, "acertou": false,
 		"investida": 0, "atordoado": 0, "piscar": 0, "jato": false, "troca": 0, "bateu": 0,
 		"agarra": 0, "solto": 0, "voo": false, "bola": false, "toque": 0,
-		"fogo": 0, "feixe": 0, "feixe_slot": 0, "fx": 0, "fy": 0, "guincho": 0, "gx": 0, "gy": 0}
+		"fogo": 0, "feixe": 0, "feixe_slot": 0, "fx": 0, "fy": 0, "guincho": 0, "gx": 0, "gy": 0, "passa": -9,
+		"esp": 0, "esp_t": 0, "esp_x": 0, "esp_y": 0, "lento": 0}
 
 func _piloto(j: int) -> Dictionary:
 	return {"x": 0, "y": 0, "vx": 0, "vy": 0, "ml": 5 * U, "alt": 15 * U, "face": 1, "mira": 0,
 		"chao": false, "vida": VIDA_PILOTO, "energia": ENERGIA, "pane": false, "espera": 0, "ant": 0,
-		"rec": 0, "inv": 0, "piscar": 0, "jato": false, "bateu": 0, "dentro": j}
+		"rec": 0, "inv": 0, "piscar": 0, "jato": false, "bateu": 0, "dentro": j, "passa": -9}
 
 ## O que o jogador controla agora: o robo em que esta ou o piloto a pe
 func corpo(j: int) -> Dictionary:
@@ -147,9 +151,18 @@ func vazio_perto(j: int) -> int:
 func _alvos(j: int) -> Array:
 	var r := []
 	for m in e.mechas:
+		if esquivando(m): continue
 		if not m.morto and (m.piloto == 1 - j or (m.piloto < 0 and m.ultimo != j)): r.append(m)
 	if a_pe(1 - j) and e.pilotos[1 - j].vida > 0: r.append(e.pilotos[1 - j])
 	return r
+
+## Arrancada do Padrao: nada acerta enquanto dura
+func esquivando(m: Dictionary) -> bool:
+	return m.get("esp_t", 0) > 0 and m.ch == "padrao"
+
+## Tanque fincado no chao: mais dano e mais defesa
+func firme(m: Dictionary) -> bool:
+	return m.get("esp_t", 0) >= FIRME and m.ch == "tanque"
 
 func solido(px: int, py: int) -> bool:
 	var cx := px / T
@@ -160,9 +173,31 @@ func solido(px: int, py: int) -> bool:
 
 func _livre(b: Dictionary, x: int, y: int) -> bool:
 	for cy in range((y - b.alt) / T, (y - 1) / T + 1):
+		# descendo por dentro de uma plataforma: as duas linhas dela nao contam
+		if b.passa > 0 and (cy == b.passa or cy == b.passa + 1): continue
 		for cx in range((x - b.ml) / T, (x + b.ml - 1) / T + 1):
 			if solido(cx * T, cy * T):
 				return false
+	return true
+
+## Da para descer pelo piso? So se ele tiver ate 2 blocos de espessura e o corpo couber embaixo.
+func pode_descer(b: Dictionary) -> bool:
+	if not b.chao or b.passa > 0: return false
+	var topo: int = b.y / T
+	if topo + 2 >= ALT: return false
+	for cy in range(topo + 2, topo + 2 + (b.alt - 1) / T + 1):
+		for cx in range((b.x - b.ml) / T, (b.x + b.ml - 1) / T + 1):
+			if solido(cx * T, cy * T): return false
+	return true
+
+## BAIXO + PULO: atravessa a plataforma. Enquanto passa, nao anda para os lados nem usa o jato.
+func _descer(b: Dictionary, c: int) -> bool:
+	if b.passa > 0: return true
+	if not (c & BAIXO and c & PULO) or b.ant & PULO or not pode_descer(b): return false
+	b.passa = b.y / T
+	b.vy = 500
+	b.chao = false
+	eventos.append(["pulo", b.x, b.y])
 	return true
 
 func passo(c1: int, c2: int) -> void:
@@ -213,7 +248,9 @@ func _ejetar(j: int, vy: int) -> void:
 	m.escudo = false
 	m.voo = false
 	m.jato = false
+	m.esp_t = 0
 	p.dentro = -1
+	p.passa = m.passa
 	p.x = m.x
 	p.y = m.y - m.alt / 4
 	p.vx = m.vx / 2
@@ -249,7 +286,8 @@ func _andar_piloto(j: int, c: int) -> void:
 	else: p.mira = direcao_para(dx, dy, 4)
 	var alvo := dx * 520 if c & TRAVA == 0 else 0
 	p.vx += clampi(alvo - p.vx, -80, 80)
-	_pular(p, c, 1150, 150, 9)
+	p.jato = false
+	if not _descer(p, c): _pular(p, c, 1150, 150, 800, 9)
 	p.vy = mini(p.vy + 68, 2000)
 	_recarregar(p, 0)
 	_fisica(p)
@@ -260,15 +298,15 @@ func _andar_piloto(j: int, c: int) -> void:
 		_tiro(j, "pistola", p.x + v.x * 6, p.y - 9 * U + v.y * 6, v.x * vel / U, v.y * vel / U)
 		eventos.append(["tiro", p.x, p.y - 9 * U, "pistola", p.mira])
 
-func _pular(b: Dictionary, c: int, forca: int, empuxo: int, gasto: int) -> void:
+func _pular(b: Dictionary, c: int, forca: int, empuxo: int, teto: int, gasto: int) -> void:
 	b.jato = false
 	if not (c & PULO): return
 	if b.chao and not (b.ant & PULO):
 		b.vy = -forca
 		b.chao = false
 		eventos.append(["pulo", b.x, b.y])
-	elif empuxo > 0 and not b.chao and b.vy > -700 and not b.pane:
-		b.vy = maxi(b.vy - empuxo, -800)
+	elif empuxo > 0 and not b.chao and b.vy > 100 - teto and not b.pane:
+		b.vy = maxi(b.vy - empuxo, -teto)
 		b.jato = true
 		_gastar(b, gasto)
 
@@ -279,6 +317,7 @@ func _recarregar(b: Dictionary, carga: int) -> void:
 
 func _fisica(b: Dictionary) -> void:
 	b.bateu = 0
+	if b.passa > 0: b.vx = 0
 	var nx: int = b.x + b.vx
 	if _livre(b, nx, b.y):
 		b.x = nx
@@ -302,6 +341,8 @@ func _fisica(b: Dictionary) -> void:
 	else:
 		b.y = ((ny - b.alt) / T + 1) * T + b.alt
 		b.vy = 0
+	# saiu da plataforma, por baixo ou por cima
+	if b.passa > 0 and (b.y <= b.passa * T or b.y - b.alt >= (b.passa + 2) * T): b.passa = -9
 
 ## Quebra o que estiver encostado na frente, em toda a altura do robo
 func _quebrar_frente(m: Dictionary, lado: int, alcance: int, dano: int) -> void:
@@ -334,6 +375,8 @@ func _andar(m: Dictionary, c: int) -> void:
 	if m.piscar > 0: m.piscar -= 1
 	if m.solto > 0: m.solto -= 1
 	if m.toque > 0: m.toque -= 1
+	if m.esp > 0: m.esp -= 1
+	if m.lento > 0: m.lento -= 1
 	if m.atordoado > 0:
 		m.atordoado -= 1
 		dx = 0
@@ -341,7 +384,9 @@ func _andar(m: Dictionary, c: int) -> void:
 	if m.fogo > 0:
 		m.fogo -= 1
 		if m.fogo % 6 == 0: m.vida = maxi(0, m.vida - 2)
-	var preso: bool = m.corte > 0 or m.investida > 0
+	# arrancada do Padrao ou rasante do Aereo em andamento
+	var veloz: bool = m.esp_t > 0 and m.ch != "tanque"
+	var preso: bool = m.corte > 0 or m.investida > 0 or veloz
 	var trava: bool = c & TRAVA != 0
 	if not preso and m.atordoado == 0 and m.feixe == 0:
 		var mx := dx
@@ -354,6 +399,15 @@ func _andar(m: Dictionary, c: int) -> void:
 			m.mira = 0 if m.face > 0 else 16
 		else:
 			m.mira = direcao_para(mx, dy, 4)
+	if m.ch == "tanque":
+		if c & ESPECIAL and m.piloto >= 0 and m.chao and not preso and m.atordoado == 0 and not m.pane and m.guincho == 0 and m.passa <= 0:
+			if m.esp_t == 0: eventos.append(["fincou", m.x, m.y])
+			m.esp_t = mini(m.esp_t + 1, FIRME)
+			_gastar(m, 2)
+			m.vx = 0
+			dx = 0
+			c &= ~PULO
+		else: m.esp_t = 0
 	# Esfera: segurar TRAVA vira bola; so levanta onde couber
 	if m.ch == "esfera":
 		if trava and not preso and m.prep == 0 and m.piloto >= 0:
@@ -369,6 +423,7 @@ func _andar(m: Dictionary, c: int) -> void:
 	if m.ch == "tanque": vmax = int(d.vel) - peso * 2
 	if m.bola: vmax = 1500
 	if m.escudo or m.prep > 0 or m.feixe > 0: vmax /= 2
+	if m.lento > 0: vmax /= 2
 	var carga := 0
 	for a in m.armas:
 		if a.id != "": carga += int(Armas.TABELA[a.id].carga)
@@ -382,23 +437,41 @@ func _andar(m: Dictionary, c: int) -> void:
 		if m.investida > 0:
 			m.investida -= 1
 			m.vx = m.face * 1300
+		elif veloz:
+			m.esp_t -= 1
+			m.vx = m.esp_x
+			m.vy = m.esp_y - 68   # desconta a gravidade logo abaixo
 		elif not preso:
 			var alvo := 0 if trava else dx * vmax
 			var acel: int = (int(d.acel) if m.chao or m.voo else int(d.acel) * 11 / 20) - peso / 4
+			# carregado, o Tanque ficava sem controle nenhum no ar
+			acel = maxi(acel, 14)
 			if m.bola: acel = 60
 			m.vx += clampi(alvo - m.vx, -acel, acel)
-		if m.ch == "aereo":
+		if veloz: m.jato = false
+		elif not preso and m.atordoado == 0 and _descer(m, c):
+			m.voo = false
+			m.jato = false
+		elif m.ch == "aereo":
 			_voar(m, c, dy, trava, vmax)
 		elif m.atordoado == 0:
-			_pular(m, c, int(d.pulo) - peso * 3, 0 if m.bola or int(d.jato) == 0 else int(d.jato) - peso / 3, 11)
+			# preso na teia, pula e sobe menos
+			var forca := 3 if m.lento > 0 else 4
+			_pular(m, c, (int(d.pulo) - peso * 3) * forca / 4, 0 if m.bola or int(d.jato) == 0 else int(d.jato) - peso / 3, int(d.get("sobe", 0)) * forca / 4, int(d.get("gasto", 0)))
 		if not m.voo: m.vy = mini(m.vy + 68, 2200)
 	_recarregar(m, carga)
 	var antes: int = m.vx
 	_fisica(m)
+	if veloz:
+		if m.ch == "aereo" and (m.bateu != 0 or (m.chao and m.esp_y > 0)): m.esp_t = 0
+		if m.esp_t == 0:
+			m.vx /= 3
+			m.vy /= 3
+			if m.ch == "aereo": m.voo = not m.chao and not m.pane
 	if m.bateu != 0:
 		if m.ch == "tanque": _quebrar_frente(m, m.bateu, 0, 12)
 		elif m.bola and absi(antes) > 900: _quebrar_frente(m, m.bateu, 0, VIDA_BLOCO)
-	if m.ch == "aranha" and m.agarra == 0 and m.solto == 0 and not preso and m.atordoado == 0 and m.piloto >= 0:
+	if m.ch == "aranha" and m.agarra == 0 and m.passa <= 0 and m.solto == 0 and not preso and m.atordoado == 0 and m.piloto >= 0:
 		if dx != 0 and (not m.chao or dy < 0) and not _livre(m, m.x + dx * U, m.y): m.agarra = dx
 		elif not m.chao and dy < 0 and not _livre(m, m.x, m.y - U): m.agarra = 2
 		if m.agarra != 0:
@@ -475,6 +548,16 @@ func _voar(m: Dictionary, c: int, dy: int, trava: bool, vmax: int) -> void:
 func _agir(i: int, c: int) -> void:
 	var m: Dictionary = corpo(i)
 	m.escudo = false
+	if c & ESPECIAL and not (m.ant & ESPECIAL): _especial(i, m)
+	if m.ch == "aereo" and m.esp_t > 0:
+		_golpe(i, m, 110, 16)
+		_quebrar_frente(m, m.face, 0, 30)
+		if m.acertou:
+			m.esp_t = 0
+			m.vx = -m.face * 300
+			m.vy = -600
+			m.voo = not m.pane
+		return
 	if m.bola:
 		if absi(m.vx) > 900 and m.toque == 0:
 			m.acertou = false
@@ -538,6 +621,56 @@ func _agir(i: int, c: int) -> void:
 			return
 		_disparar(i, s)
 
+## Habilidade de cada chassi. A do Tanque e segurar o botao: fica em _andar.
+func _especial(i: int, m: Dictionary) -> void:
+	if m.ch == "tanque": return
+	if m.esp > 0 or m.atordoado > 0 or m.corte > 0 or m.investida > 0 or m.feixe > 0 or m.prep > 0 or m.guincho > 0 or m.passa > 0: return
+	var h: Dictionary = Chassis.TABELA[m.ch].esp
+	if m.pane or m.energia < int(h.energia):
+		eventos.append(["vazio", m.x, m.y])
+		return
+	_gastar(m, int(h.energia))
+	m.esp = int(h.recarga)
+	var v := vetor(m.mira)
+	var meio: int = m.y - m.alt / 2
+	match m.ch:
+		"padrao":
+			m.esp_t = 10
+			m.esp_x = v.x * 1900 / U
+			m.esp_y = v.y * 1900 / U
+			eventos.append(["arrancada", m.x, meio])
+		"aereo":
+			# do chao, sai rente; do ar, desce na diagonal
+			m.esp_t = 22
+			m.esp_x = m.face * 1700
+			m.esp_y = 0 if m.chao else 1300
+			m.voo = false
+			m.acertou = false
+			eventos.append(["rasante", m.x, meio])
+		"aranha":
+			var vel := int(Armas.TABELA.teia.vel)
+			_tiro(i, "teia", m.x + v.x * 20, meio + v.y * 20, v.x * vel / U, v.y * vel / U)
+			eventos.append(["tiro", m.x + v.x * 20, meio + v.y * 20, "teia", m.mira])
+		"esfera":
+			eventos.append(["pulso", m.x, meio])
+			var ficam := []
+			for p in e.tiros:
+				if p.dono != i and maxi(absi(p.x - m.x), absi(p.y - meio)) < 85 * U: eventos.append(["faisca", p.x, p.y])
+				else: ficam.append(p)
+			e.tiros = ficam
+			for r in _alvos(i):
+				var ry: int = r.y - r.alt / 2
+				if absi(r.x - m.x) > 85 * U + r.ml or absi(ry - meio) > 85 * U: continue
+				var lado := 1 if r.x > m.x or (r.x == m.x and m.face > 0) else -1
+				_ferir(r, 40, r.x - lado * r.ml, ry, lado, "golpe")
+				r.vx = lado * 1500
+				r.vy = -700
+				if r.has("atordoado"):
+					r.atordoado = maxi(r.atordoado, 12)
+					r.agarra = 0
+					r.guincho = 0
+			_impacto(3)
+
 func _golpe(j: int, m: Dictionary, dano: int, alcance: int) -> void:
 	if m.acertou: return
 	var fx: int = m.x + m.face * (m.ml + alcance * U / 2)
@@ -556,6 +689,7 @@ func _tiro(i: int, id: String, x: int, y: int, vx: int, vy: int) -> Dictionary:
 	var a: Dictionary = Armas.TABELA[id]
 	var p := {"id": id, "dono": i, "x": x, "y": y, "vx": vx, "vy": vy, "dano": int(a.dano),
 		"vida": int(a.vida), "raio": int(a.raio), "idade": 0, "dir": 0}
+	if not a_pe(i) and id != "minas" and firme(corpo(i)): p.dano = p.dano * 7 / 5
 	e.tiros.append(p)
 	return p
 
@@ -570,8 +704,9 @@ func _disparar(i: int, s: int) -> void:
 	if m.armas[s].mun > 0: m.armas[s].mun -= 1
 	# a chama sai sem parar: um som a cada tres
 	if id != "chamas" or m.armas[s].mun % 3 == 0: eventos.append(["tiro", bx, by, id, m.mira])
-	m.vx -= v.x * int(a.recuo) / U
-	m.vy -= v.y * int(a.recuo) / U / 2
+	if not firme(m):
+		m.vx -= v.x * int(a.recuo) / U
+		m.vy -= v.y * int(a.recuo) / U / 2
 	match id:
 		"rifle", "canhao":
 			var d := _sorteio(90) - 45 if id == "rifle" else 0
@@ -635,7 +770,7 @@ func _raio(i: int, m: Dictionary) -> void:
 			for a in alvos:
 				if a in feridos or not _dentro(a, x, y, 3 * U): continue
 				feridos.append(a)
-				_ferir(a, int(Armas.TABELA.laser.dano), x, y, signi(v.x) if v.x != 0 else -a.get("face", 1), "bala")
+				_ferir(a, int(Armas.TABELA.laser.dano) * (7 if firme(m) else 5) / 5, x, y, signi(v.x) if v.x != 0 else -a.get("face", 1), "bala")
 		x += v.x * 6
 		y += v.y * 6
 	m.fx = x
@@ -711,6 +846,9 @@ func _mover_tiros() -> void:
 func _efeito(p: Dictionary, a: Dictionary) -> void:
 	if a.has("dentro") or (a.escudo and signi(p.vx) != a.face): return
 	if p.id == "chamas": a.fogo = 100
+	elif p.id == "teia":
+		a.lento = 150
+		eventos.append(["enroscou", a.x, a.y - a.alt / 2])
 	elif p.id == "gancho" and not a_pe(p.dono):
 		var m := corpo(p.dono)
 		a.vx = signi(m.x - a.x) * 1900
@@ -724,7 +862,7 @@ func _explodir(x: int, y: int, raio: int, dano: int, dono: int) -> void:
 	eventos.append(["explosao", x, y, raio])
 	var perto := []
 	for m in e.mechas:
-		if not m.morto: perto.append(m)
+		if not m.morto and not esquivando(m): perto.append(m)
 	for j in 2:
 		if a_pe(j): perto.append(e.pilotos[j])
 	for m in perto:
@@ -772,6 +910,7 @@ func _ferir(m: Dictionary, dano: int, x: int, y: int, sentido: int, tipo: String
 		return
 	var frente: bool = sentido != m.face
 	if m.bola: dano = dano * 3 / 5
+	if firme(m): dano = dano * 2 / 3
 	if m.escudo and frente:
 		_gastar(m, dano * 3 / 2)
 		eventos.append(["bloqueio", x, y])
@@ -806,7 +945,7 @@ func _ferir_braco(m: Dictionary, b: int, dano: int) -> void:
 func _mover_itens() -> void:
 	e.caixa -= 1
 	if e.caixa == 0:
-		e.itens.append({"id": "caixa", "mun": 0, "x": LARG * T / 2, "y": 10 * T, "vx": 0, "vy": 0, "vida": 999999, "idade": 0})
+		e.itens.append({"id": "caixa", "mun": 0, "x": LARG * T / 2, "y": CAIXA_Y * T, "vx": 0, "vy": 0, "vida": 999999, "idade": 0})
 	var ficam := []
 	var perto := [false, false]
 	for it in e.itens:

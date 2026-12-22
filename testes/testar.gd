@@ -19,7 +19,7 @@ func _init() -> void:
 	var com := []
 	var c := [0, 0]
 	for i in 1200:
-		if i % 9 == 0: c = [g.randi() & 1023, g.randi() & 1023]
+		if i % 9 == 0: c = [g.randi() & 4095, g.randi() & 4095]
 		com.append(c.duplicate())
 	for x in com: s1.passo(x[0], x[1])
 	for i in 600: s2.passo(com[i][0], com[i][1])
@@ -60,7 +60,7 @@ func _init() -> void:
 	var n0 := s.e.tiles.count(2) as int
 	for i in 60: s.passo(Simulacao.TIRO[0], 0)
 	ok(s.e.tiles.count(2) < n0, "canhao abre a parede")
-	ok(s.solido(27 * Simulacao.T, 29 * Simulacao.T) == false, "arena livre antes da parede")
+	ok(s.solido(27 * Simulacao.T, 43 * Simulacao.T) == false, "arena livre antes da parede")
 	# paredes: rifle abre passagem em 3 tiros, tanque atropela, bola fura
 	for caso in [["rifle", "padrao", 45, Simulacao.TIRO[0] | Simulacao.TRAVA], ["", "tanque", 60, Simulacao.DIR], ["", "esfera", 60, Simulacao.DIR | Simulacao.TRAVA]]:
 		s = Simulacao.new([caso[0], "", "", "", caso[1]], a, 1)
@@ -74,16 +74,139 @@ func _init() -> void:
 	for i in 100: s.passo(Simulacao.CIMA, 0)
 	var alto: int = s.e.mechas[0].y
 	for i in 60: s.passo(0, 0)
-	ok(alto < 20 * Simulacao.T and absi(s.e.mechas[0].y - alto) < 40 * 256, "aereo sobe e paira")
+	ok(alto < 34 * Simulacao.T and absi(s.e.mechas[0].y - alto) < 40 * 256, "aereo sobe e paira")
 	s = Simulacao.new(["rifle", "", "", "", "aranha"], a, 1)
 	for i in 400: s.passo(Simulacao.ESQ | Simulacao.CIMA, 0)
-	ok(s.e.mechas[0].y < 20 * Simulacao.T and s.e.mechas[0].agarra != 0, "aranha escala a parede")
+	ok(s.e.mechas[0].y < 34 * Simulacao.T and s.e.mechas[0].agarra != 0, "aranha escala a parede")
 	s = Simulacao.new(["rifle", "", "", "", "tanque"], a, 1)
-	alto = 9999999
-	for i in 200:
-		s.passo(Simulacao.PULO if i > 0 else 0, 0)
-		alto = mini(alto, s.e.mechas[0].y)
-	ok(alto > 26 * Simulacao.T, "tanque nao voa")
+	# tanque: sobe um andar (10 blocos) mesmo no peso maximo, nunca dois, e so de novo depois de recarregar
+	for armas_t in [["rifle", "", "", ""], ["canhao", "escudo", "", ""], ["canhao", "espada", "", "minas"], ["", "", "", ""], ["canhao", "escudo", "morteiro", ""]]:
+		s = Simulacao.new(armas_t + ["tanque"], a, 1)
+		s.e.mechas[0].x = 24 * Simulacao.T
+		s.e.mechas[0].y = 60 * Simulacao.T
+		s.e.tiles.fill(0)
+		for x in 96: s.e.tiles[60 * 96 + x] = 1
+		alto = 60 * Simulacao.T
+		var tempo_t := 0
+		for i in 400:
+			s.passo(Simulacao.PULO if i > 0 else 0, 0)
+			if s.e.mechas[0].y < alto:
+				alto = s.e.mechas[0].y
+				tempo_t = i
+		var sobe_t: float = 60 - float(alto) / Simulacao.T
+		print("       tanque peso %d: %.1f blocos em %d ticks" % [s.peso_de(s.e.mechas[0]), sobe_t, tempo_t])
+		ok(sobe_t > 10.3 and sobe_t < 16, "tanque sobe um andar e so um")
+	# o jato dos outros alcanca o que as rotas prometem
+	for ch in ["padrao", "esfera"]:
+		s = Simulacao.new(["canhao", "escudo", "", "", ch], a, 1)
+		s.e.mechas[0].y = 60 * Simulacao.T
+		s.e.tiles.fill(0)
+		for x in 96: s.e.tiles[60 * 96 + x] = 1
+		alto = 60 * Simulacao.T
+		for i in 400:
+			s.passo(Simulacao.PULO if i > 0 else 0, 0)
+			alto = mini(alto, s.e.mechas[0].y)
+		print("       %s: %.1f blocos" % [ch, 60 - float(alto) / Simulacao.T])
+		ok(alto < 45 * Simulacao.T, "%s sobe 15 blocos carregado" % ch)
+	# BAIXO + PULO: todo chassi e o piloto descem pela plataforma; piso grosso nao deixa
+	for ch in Chassis.TABELA.keys() + ["piloto"]:
+		s = Simulacao.new(["rifle", "", "", "", ch if ch != "piloto" else "padrao"], a, 1)
+		if ch == "piloto":
+			s.passo(Simulacao.SAIR, 0)
+			for i in 60: s.passo(0, 0)
+		var b := s.corpo(0)
+		b.x = 26 * Simulacao.T
+		b.y = 27 * Simulacao.T
+		b.vx = 0
+		b.vy = 0
+		s.passo(0, 0)
+		var no_alto: bool = b.chao and b.y == 27 * Simulacao.T
+		s.passo(Simulacao.BAIXO | Simulacao.PULO, 0)
+		# andar para o lado no meio da plataforma nao pode prender ninguem
+		for i in 90: s.passo(Simulacao.DIR if i < 20 else 0, 0)
+		ok(no_alto and b.chao and b.passa < 0 and b.y == 44 * Simulacao.T and s._livre(b, b.x, b.y), "%s desce pela plataforma" % ch)
+		b.x = 26 * Simulacao.T
+		b.y = 60 * Simulacao.T
+		b.vx = 0
+		for i in 3: s.passo(0, 0)
+		s.passo(Simulacao.BAIXO | Simulacao.PULO, 0)
+		for i in 200: s.passo(0, 0)
+		ok(b.y == 60 * Simulacao.T and b.passa < 0, "%s nao atravessa o fundo" % ch)
+	# sair do robo no meio da plataforma nao prende nem o piloto nem o robo
+	var livres := true
+	for espera in range(1, 24):
+		s = Simulacao.new(a, a, 1)
+		var b := s.corpo(0)
+		b.x = 26 * Simulacao.T
+		b.y = 27 * Simulacao.T
+		s.passo(0, 0)
+		s.passo(Simulacao.BAIXO | Simulacao.PULO, 0)
+		for i in espera: s.passo(0, 0)
+		s.passo(Simulacao.SAIR, 0)
+		for i in 120: s.passo(0, 0)
+		var p: Dictionary = s.e.pilotos[0]
+		livres = livres and p.chao and p.passa < 0 and b.passa < 0 and b.chao and s._livre(p, p.x, p.y) and s._livre(b, b.x, b.y)
+	ok(livres, "sair do robo dentro da plataforma nao prende ninguem")
+	# habilidades
+	var esp := Simulacao.ESPECIAL
+	s = Simulacao.new(["rifle", "", "", "", "padrao"], a, 1)
+	var x_ini: int = s.e.mechas[0].x
+	s.passo(esp, 0)
+	s._tiro(1, "rifle", s.e.mechas[0].x, s.e.mechas[0].y - 5000, 0, 0)
+	s._explodir(s.e.mechas[0].x, s.e.mechas[0].y - 5000, 40, 150, 1)
+	for i in 5: s.passo(0, 0)
+	ok(s.e.mechas[0].vida == 1200, "arrancada escapa de tiro e explosao")
+	for i in 20: s.passo(0, 0)
+	ok(s.e.mechas[0].x > x_ini + 60 * 256 and s.e.mechas[0].esp_t == 0, "arrancada leva para a frente e termina")
+	s._ferir(s.e.mechas[0], 10, 0, 0, 1, "bala")
+	ok(s.e.mechas[0].vida == 1190, "depois da arrancada volta a levar dano")
+	var danos := []
+	for segura in [0, esp]:
+		s = Simulacao.new(["canhao", "", "", "", "tanque"], a, 1)
+		s.e.mechas[1].x = s.e.mechas[0].x + 110 * 256
+		for i in 20: s.passo(segura, 0)
+		x_ini = s.e.mechas[0].x
+		for i in 45: s.passo(segura | Simulacao.TIRO[0], 0)
+		danos.append(1200 - int(s.e.mechas[1].vida))
+		if segura: ok(s.e.mechas[0].x == x_ini and s.firme(s.e.mechas[0]), "fincado nao recua")
+		var antes_t: int = s.e.mechas[0].vida
+		s._ferir(s.e.mechas[0], 90, 0, 0, 1, "bala")
+		danos.append(antes_t - int(s.e.mechas[0].vida))
+	ok(danos[2] > danos[0] and danos[0] > 0 and danos[3] == 60 and danos[1] == 90, "fincado bate mais e apanha menos")
+	for i in 5: s.passo(Simulacao.DIR, 0)
+	ok(s.e.mechas[0].esp_t == 0, "soltar o botao tira as garras")
+	var andou := []
+	for solta in [0, esp]:
+		s = Simulacao.new(["", "", "", "", "aranha"], a, 1)
+		s.e.mechas[1].x = s.e.mechas[0].x + 110 * 256
+		for i in 25: s.passo(solta, 0)
+		if solta: ok(s.e.mechas[1].lento > 100, "teia prende o rival")
+		x_ini = s.e.mechas[1].x
+		for i in 25: s.passo(0, Simulacao.DIR)
+		andou.append(s.e.mechas[1].x - x_ini)
+	ok(andou[1] < andou[0] * 2 / 3, "rival na teia anda devagar")
+	for i in 170: s.passo(0, 0)
+	ok(s.e.mechas[1].lento == 0, "a teia acaba")
+	s = Simulacao.new(["rifle", "", "", "", "esfera"], a, 1)
+	s.e.mechas[1].x = s.e.mechas[0].x + 60 * 256
+	s._tiro(1, "minas", s.e.mechas[0].x + 5000, s.e.mechas[0].y - 2000, 0, 0)
+	x_ini = s.e.mechas[1].x
+	s.passo(esp, 0)
+	ok(s.e.tiros.is_empty(), "pulso apaga tiros e minas")
+	for i in 20: s.passo(0, 0)
+	ok(s.e.mechas[1].x > x_ini + 40 * 256 and s.e.mechas[1].vida < 1200, "pulso empurra o rival")
+	s = Simulacao.new(["rifle", "", "", "", "aereo"], a, 1)
+	s.e.mechas[0].y -= 50 * 256   # abaixo da plataforma
+	s.e.mechas[0].voo = true
+	s.e.mechas[0].chao = false
+	s.e.mechas[1].x = s.e.mechas[0].x + 70 * 256
+	s.passo(esp, 0)
+	for i in 30: s.passo(0, 0)
+	ok(s.e.mechas[1].vida <= 1090 and s.e.mechas[0].voo and s.e.mechas[0].esp_t == 0, "rasante acerta e volta a voar")
+	s.e.mechas[0].energia = 50
+	s.e.mechas[0].esp = 0
+	s.passo(esp, 0)
+	ok(s.e.mechas[0].esp_t == 0, "sem energia nao ha habilidade")
 	# piloto: sai, rouba outro robo, sobrevive a explosao e so perde ao morrer
 	s = Simulacao.new(a, a, 1)
 	s.passo(Simulacao.SAIR, 0)
@@ -105,7 +228,7 @@ func _init() -> void:
 	# laser: atravessa caixote e dois alvos, e para na parede
 	s = Simulacao.new(["laser", "", "", "", "padrao"], a, 1)
 	s.e.mechas[0].x = 22 * Simulacao.T
-	s.e.mechas[1].x = 36 * Simulacao.T
+	s.e.mechas[1].x = 32 * Simulacao.T
 	for i in 45: s.passo(Simulacao.TIRO[0], 0)
 	ok(s.e.mechas[1].vida < 1200 - 100, "laser atravessa caixote")
 	ok(s.e.mechas[0].energia < 1000 and s.e.mechas[0].armas[0].mun == -1, "laser gasta energia, nao municao")
@@ -128,7 +251,7 @@ func _init() -> void:
 	for i in 60:
 		s.passo(Simulacao.CIMA | (Simulacao.TIRO[1] if i == 2 else 0), 0)
 		topo_t = mini(topo_t, s.e.mechas[0].y)
-	ok(topo_t < 28 * Simulacao.T, "gancho ergue o tanque")
+	ok(topo_t < 42 * Simulacao.T, "gancho ergue o tanque")
 	# pausa de impacto: congela, e um toque durante ela nao se perde
 	s = Simulacao.new(["", "espada", "", ""], a, 1)
 	s.e.mechas[1].x = s.e.mechas[0].x + 50 * 256
@@ -147,7 +270,7 @@ func _init() -> void:
 		for m in s.e.mechas: bom = bom and s._livre(m, m.x, m.y) and not s._livre(m, m.x, m.y + 256)
 		for y in Simulacao.ALT:
 			for x in 48: bom = bom and s.e.tiles[y * 96 + x] == s.e.tiles[y * 96 + 95 - x]
-		bom = bom and not s.solido(48 * Simulacao.T, 10 * Simulacao.T)
+		bom = bom and not s.solido(48 * Simulacao.T, Simulacao.CAIXA_Y * Simulacao.T)
 		ok(bom, "fase %s esta correta" % Fases.TABELA[f].nome)
 	# rotas: jato e piloto chegam a qualquer robo vazio; todo chassi alcanca o rival no chao
 	for f in Fases.TABELA.size():
@@ -160,6 +283,15 @@ func _init() -> void:
 				var o: Dictionary = s.e.mechas[k]
 				bom = bom and not g2.get_id_path(Rotas.ponto(g2, m0.x, m0.y), Rotas.ponto(g2, o.x, o.y)).is_empty()
 		ok(bom, "rotas da fase %s" % Fases.TABELA[f].nome)
+		# todo chassi vai do inicio a qualquer piso e volta: ninguem fica preso embaixo
+		for tipo in ["jato", "piloto", "aranha", "tanque"]:
+			var g3 := Rotas.de(f, tipo)
+			var ini := Rotas.ponto(g3, s.e.mechas[0].x, s.e.mechas[0].y)
+			var ruins := []
+			for id in g3.get_point_ids():
+				if id % 96 > 48 or g3.get_point_weight_scale(id) > 1 or s.e.tiles[id + 96] != 1: continue   # so piso firme: caixote quebra
+				if g3.get_id_path(ini, id).is_empty() or g3.get_id_path(id, ini).is_empty(): ruins.append(Vector2i(id % 96, id / 96))
+			ok(ruins.is_empty(), "%s alcanca todos os pisos de %s %s" % [tipo, Fases.TABELA[f].nome, ruins.slice(0, 12)])
 	ok(Robo.new(1, 2)._vantagem(["escopeta", "", "", "", "padrao"], ["canhao", "", "", "", "padrao"]) > Robo._vantagem(["", "escudo", "", "", "padrao"], ["canhao", "", "", "", "padrao"]), "robo sabe o que responde a artilharia")
 	# lutas entre robos: sempre terminam; mede equilibrio
 	var pts := {}

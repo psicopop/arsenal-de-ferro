@@ -68,6 +68,16 @@ func _roteiro() -> void:
 	Controles.restaurar()
 	Controles.carregar(ARQ)
 	ok(Controles.teclas == guardado, "controles sao salvos e lidos")
+	# arquivo da versao antiga, com 11 acoes: escolhas mantidas e habilidade em tecla livre
+	Controles.restaurar()
+	for k in 2:
+		Controles.teclas[k].pop_back()
+		Controles.botoes[k].pop_back()
+	Controles.teclas[0][10] = KEY_O
+	Controles.salvar(ARQ)
+	Controles.carregar(ARQ)
+	ok(Controles.teclas[0][10] == KEY_O and Controles.teclas[0][11] == KEY_E and Controles.teclas[1][11] == KEY_C and Controles.botoes[0].size() == 12, "controles antigos ganham a habilidade")
+	Controles.teclas = guardado
 	await toque(KEY_UP)
 	await toque(KEY_UP)
 	await toque(KEY_ENTER)
@@ -121,6 +131,8 @@ func _roteiro() -> void:
 	await espera(30)
 	ok(j.sim.e.mechas[0].x > x0 and j.sim.e.mechas[1].x < x1, "os dois andam ao mesmo tempo")
 	ok(j.sim.e.mechas[0].armas[0].mun < 18 and j.sim.e.mechas[1].rec[0] > 0, "os dois atacam")
+	await toque(KEY_E)
+	ok(j.sim.e.mechas[0].energia < 1000, "tecla da habilidade funciona")
 	tecla(KEY_D, false); tecla(KEY_LEFT, false); tecla(KEY_F, false); tecla(KEY_J, false)
 	await toque(KEY_ESCAPE)
 	var tk: int = j.sim.e.tick

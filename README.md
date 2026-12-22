@@ -17,15 +17,17 @@ Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Ainda não
 |---|---|---|
 | Mover e mirar | W A S D | Setas |
 | Pulo e jato | Espaço | M |
+| Descer da plataforma | S + Espaço | Seta para baixo + M |
 | Armas | F G H R | J K L U |
 | Travar a mira | Q | N |
+| Habilidade especial | E | O |
 | Sair ou entrar no robô | T | I |
 
 Controles de videogame também funcionam, e tudo pode ser trocado no menu **Controles**.
 
 ## O que tem
 
-- 5 robôs: padrão, tanque, aranha, esfera e aéreo
+- 5 robôs, cada um com uma habilidade: padrão (arrancada), tanque (fincar no chão), aranha (teia), esfera (pulso) e aéreo (rasante)
 - 11 armas, 4 fases e 3 níveis de robô adversário
 - Braços que caem, paredes que quebram e piloto que sai de um robô e entra em outro
 

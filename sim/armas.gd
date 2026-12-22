@@ -39,6 +39,9 @@ const TABELA := {
 	"minas": {"nome": "MINAS", "slot": 3, "estilo": "CONTROLE", "custo": 20, "peso": 12, "carga": 5,
 		"dano": 140, "recarga": 45, "preparo": 0, "vel": 0, "municao": 6, "vida": 3600, "raio": 42, "recuo": 0,
 		"desc": "ATÉ TRÊS NO CHÃO"},
+	# habilidade da Aranha
+	"teia": {"nome": "TEIA", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
+		"dano": 10, "recarga": 0, "preparo": 0, "vel": 2200, "municao": -1, "vida": 34, "raio": 0, "recuo": 0, "desc": ""},
 	# arma do piloto a pe; slot -1 nao aparece na garagem
 	"pistola": {"nome": "PISTOLA", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
 		"dano": 12, "recarga": 14, "preparo": 0, "vel": 1800, "municao": -1, "vida": 45, "raio": 0, "recuo": 0, "desc": ""},
