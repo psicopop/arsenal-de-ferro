@@ -4,6 +4,12 @@ musica/posto.mp3  Open Warfare, Ruskerdax                                /conten
 musica/ind.ogg    Final Stand (phase 1.3), Centurion_of_war              /node/167411
 musica/city.mp3   Savage Ambush, Ruskerdax                               /content/savage-ambush
 musica/city2.ogg  Fast fight / battle music, Ville Nousiainen (Xythe)    /content/fast-fight-battle-music
+musica/awake.mp3  Awake! (Megawall-10), cynicmusic, cynicmusic.com        /content/awake-megawall-10
+musica/rock.mp3   JRPG Epic Rock Battle Theme #1, HydroGene              /content/jrpg-epic-rock-battle-theme-1
+musica/chefe.wav  Boss Battle #9 [Metal], nene                           /content/boss-battle-9-metal
+musica/destino.wav  Unchained Destiny [Rock], nene                       /content/unchained-destiny-rock
+musica/cosmico.ogg  (SNES) Cosmic Dogfight 2, level 1, Spring Spring     /content/snes-cosmic-dogfight-2-a-shooter-soundtrack-wip
+musica/eletrica.ogg  Electric Stream, tricksntraps                       /content/t-t-free-cyberpunk-pack-2
 sons/sword*       StarNinjas                                             /content/20-sword-sound-effects-attacks-and-clashes
 sons/ (demais)    Kenney, www.kenney.nl                                  /content/sci-fi-sounds
 
