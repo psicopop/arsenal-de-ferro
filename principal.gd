@@ -1,8 +1,11 @@
 extends Node2D
 ## Fluxo da partida: menu > garagem > luta > resultado > ajuste > luta ...
-enum {MENU, GARAGEM, CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA, FASE, CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA}
+enum {MENU, GARAGEM, CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA, FASE, CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA, NOMES}
 const S := preload("res://sim/simulacao.gd")
-const COR_J := [Color("7fb0ff"), Color("ff8a70")]
+# cor das letras de cada paleta (p1 a p4 em arte/)
+const COR_TXT := [Color("7fb0ff"), Color("ff8a70"), Color("86e08e"), Color("ffd860")]
+const COR_NOME := ["AZUL", "VERMELHO", "VERDE", "AMARELO"]
+const LINHAS := [4, 0, 1, 2, 3, 5]   # ordem na garagem: chassi, armas e cor
 # teclas fixas dos menus, para nunca ficar preso ao mudar os controles
 const MENU_TECLAS := {KEY_LEFT: S.ESQ, KEY_RIGHT: S.DIR, KEY_UP: S.CIMA, KEY_DOWN: S.BAIXO, KEY_ENTER: S.PULO, KEY_KP_ENTER: S.PULO}
 
@@ -11,8 +14,8 @@ var contra_robo := true
 var pausa := false
 var ajuste := false       # garagem entre rounds: so uma peca
 var opcao := 0
-var itens := ["robo", "dois", "ajuda", "controles", "opcoes", "sair"]
-const ITENS := {"robo": "1 JOGADOR CONTRA ROBÔ", "online": "JOGAR ONLINE", "dois": "2 JOGADORES", "ajuda": "COMO JOGAR", "controles": "CONTROLES", "opcoes": "OPÇÕES", "sair": "SAIR DO JOGO"}
+var itens := ["robo", "dois", "ajuda", "controles", "opcoes", "nomes", "sair"]
+const ITENS := {"robo": "1 JOGADOR CONTRA ROBÔ", "online": "JOGAR ONLINE", "dois": "2 JOGADORES", "ajuda": "COMO JOGAR", "controles": "CONTROLES", "opcoes": "OPÇÕES", "nomes": "NOMES", "sair": "SAIR DO JOGO"}
 var fase: int = Fases.TABELA.size()   # esse valor = aleatoria
 var fase_atual := 0
 var menu_novo := 0        # teclas fixas apertadas neste passo
@@ -39,6 +42,11 @@ var vistas: Array[Vista] = []
 var caixas: Array[SubViewportContainer] = []
 var topo: Node2D
 var lupa: Node2D
+var depois := ""          # para onde a tela de nomes leva
+var perguntou := {}       # so pede o nome uma vez por modo
+var nome_rival := ""
+var cor_rival := 1
+var cor_robo := 1
 var auto := [-1, -1]      # comandos forcados pelos testes
 # luta pela internet (rede/): cada um no seu computador, com as teclas do jogador 1
 var rede: Rede
@@ -66,7 +74,7 @@ var _clique := 0          # cliques mais curtos que um passo do jogo
 func _ready() -> void:
 	if OS.has_feature("web"):
 		# nao ha "sair do jogo" numa pagina
-		itens = ["robo", "online", "dois", "ajuda", "controles", "opcoes"]
+		itens = ["robo", "online", "dois", "ajuda", "controles", "opcoes", "nomes"]
 		# aproveita a janela inteira do navegador, mesmo sem ser multiplo exato
 		get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	Controles.carregar()
@@ -101,7 +109,10 @@ func _ready() -> void:
 	topo.add_child(lupa)
 	if Rede.existe():
 		rede = Rede.new()
-		if rede.convite().length() == 5: _entrar_sala(rede.convite())
+		if rede.convite().length() == 5:
+			codigo = rede.convite()
+			if Opcoes.v.nome1 == "": _pedir_nomes("convite")
+			else: _entrar_sala(codigo)
 
 func _ler(j: int) -> int:
 	if auto[j] >= 0: return auto[j]
@@ -211,7 +222,7 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventMouse: _mexer_mouse(ev)
 	if ev is InputEventJoypadButton and ev.pressed: _pausar_no_controle(ev.button_index)
-	if ev is InputEventJoypadButton and ev.pressed and estado in [CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA]:
+	if ev is InputEventJoypadButton and ev.pressed and estado in [CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA, NOMES]:
 		var m := {JOY_BUTTON_DPAD_LEFT: S.ESQ, JOY_BUTTON_DPAD_RIGHT: S.DIR, JOY_BUTTON_DPAD_UP: S.CIMA, JOY_BUTTON_DPAD_DOWN: S.BAIXO, JOY_BUTTON_A: S.PULO}
 		menu_novo |= m.get(ev.button_index, 0)
 		if ev.button_index == JOY_BUTTON_B: _ir_menu()
@@ -221,6 +232,11 @@ func _input(ev: InputEvent) -> void:
 		var letra := char(ev.unicode).to_upper() if ev.unicode > 0 else ""
 		if ev.physical_keycode == KEY_BACKSPACE: codigo = codigo.left(-1)
 		elif letra.length() == 1 and letra >= "A" and letra <= "Z" and codigo.length() < 5: codigo += letra
+	elif estado == NOMES:
+		var k := "nome%d" % (lin + 1)
+		var letra := char(ev.unicode).to_upper() if ev.unicode > 31 else ""
+		if ev.physical_keycode == KEY_BACKSPACE: Opcoes.v[k] = Opcoes.v[k].left(-1)
+		elif letra.length() == 1 and Letras.tem(letra) and Opcoes.v[k].length() < Opcoes.NOME_MAX: Opcoes.v[k] += letra
 	if ev.physical_keycode == KEY_ESCAPE:
 		if estado in [CONTAGEM, LUTA]: pausa = not pausa
 		elif estado != MENU: _ir_menu()
@@ -250,6 +266,7 @@ func _gravou() -> void:
 	som.tocar("ok")
 
 func _ir_menu() -> void:
+	if estado == NOMES: _gravar_nomes()
 	_desligar()
 	pausa = false
 	estado = MENU
@@ -276,6 +293,7 @@ func _physics_process(_d: float) -> void:
 			CODIGO:
 				if fixo & S.PULO and codigo.length() == 5: _entrar_sala(codigo)
 			ESPERA: _espera(geral)
+			NOMES: _nomes(fixo)
 			GARAGEM: _garagem(novo)
 			CONTAGEM:
 				relogio -= 1
@@ -288,7 +306,8 @@ func _physics_process(_d: float) -> void:
 					if online: _pedir_revanche()
 					else: _ir_menu()
 	_ambiente()
-	for k in 2: caixas[k].visible = estado in [CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA] and (not online or k == eu)
+	DesenhoMecha.cores = [_cor(0), _cor(1)]
+	for k in 2: caixas[k].visible = estado in [CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA] and (not _inteira() or k == eu)
 	lupa.visible = estado == AJUDA and lin == 0
 	lupa.queue_redraw()
 	topo.queue_redraw()
@@ -334,6 +353,8 @@ func _menu(n: int) -> void:
 			"online":
 				estado = ONLINE
 				lin = 0
+				if Opcoes.v.nome1 == "" and not perguntou.has(item): _pedir_nomes(item)
+			"nomes": _pedir_nomes("")
 			"sair": get_tree().quit()
 			_:
 				# o jogador 2 nao herda a montagem que o robo sorteou
@@ -343,11 +364,58 @@ func _menu(n: int) -> void:
 				placar = [0, 0]
 				round_n = 1
 				ajuste = false
+				cor_robo = randi() % 4
 				estado = FASE
+				if item == "dois" and (Opcoes.v.nome1 == "" or Opcoes.v.nome2 == "") and not perguntou.has(item): _pedir_nomes(item)
 
-## So as vistas que aparecem: online, a do rival fica desligada
+## So divide a tela quando ha duas pessoas neste computador
+func _inteira() -> bool:
+	return online or contra_robo
+
+## So as vistas que aparecem: na tela inteira, a do rival fica desligada
 func _ativas() -> Array[Vista]:
-	return [vistas[eu]] if online else vistas
+	return [vistas[eu]] if _inteira() else vistas
+
+## Tela de nomes. `d` diz para onde ir depois: "dois", "online", "convite" ou "" (menu)
+func _pedir_nomes(d: String) -> void:
+	depois = d
+	perguntou[d] = true
+	lin = 0
+	estado = NOMES
+
+func _gravar_nomes() -> void:
+	for k in ["nome1", "nome2"]: Opcoes.v[k] = Opcoes.limpar_nome(Opcoes.v[k])
+	Opcoes.salvar()
+
+## So setas e ENTER: as outras teclas escrevem
+func _nomes(n: int) -> void:
+	var total := 1 if depois in ["online", "convite"] else 2
+	if n & (S.CIMA | S.BAIXO):
+		lin = posmod(lin + 1, total)
+		som.tocar("menu")
+	if not n & S.PULO: return
+	som.tocar("ok")
+	if lin < total - 1:
+		lin += 1
+		return
+	_gravar_nomes()
+	lin = 0
+	match depois:
+		"dois": estado = FASE
+		"online": estado = ONLINE
+		"convite": _entrar_sala(codigo)
+		_: estado = MENU
+
+## Paleta de cada jogador. Os dois nunca ficam iguais: quem muda e o outro, nunca voce.
+## Online cada computador resolve sozinho, porque a cor nao faz parte da luta.
+func _cor(j: int) -> int:
+	var minha: int = Opcoes.v.cor1
+	if j == eu: return minha
+	var dele: int = cor_rival if online else (cor_robo if contra_robo else Opcoes.v.cor2)
+	return dele if dele != minha else (dele + 1) % 4
+
+func _cor_txt(j: int) -> Color:
+	return COR_TXT[_cor(j)]
 
 func _online(n: int) -> void:
 	if n & S.CIMA: lin = posmod(lin - 1, 4)
@@ -447,11 +515,12 @@ func _ligou() -> void:
 	montagem[eu] = minha
 	duelo = null
 	rodada = 0
+	nome_rival = ""
 	prontos.clear()
 	revanche = [false, false]
 	_zerar()
 	som.tocar("pegou")
-	rede.enviar({"t": "ola", "v": _versao()})
+	rede.enviar({"t": "ola", "v": _versao(), "n": Opcoes.v.nome1, "c": Opcoes.v.cor1})
 
 func _zerar() -> void:
 	placar = [0, 0]
@@ -473,8 +542,10 @@ func _ver_revanche() -> void:
 
 ## O que vem do outro computador nunca e aceito sem conferir
 func _mensagem(d: Dictionary) -> void:
+	if d.has("c"): cor_rival = clampi(_num(d, "c"), 0, 3)
 	match str(d.get("t", "")):
 		"ola":
+			nome_rival = Opcoes.limpar_nome(d.get("n"))
 			if str(d.get("v", "")) != _versao(): _cair("VERSÕES DIFERENTES: OS DOIS DEVEM RECARREGAR A PÁGINA")
 			elif estado != ESPERA: return
 			elif not amigo:
@@ -528,7 +599,7 @@ func _desenhar_online() -> void:
 		_txt(aviso, 320, 160, Color("ff8a70"))
 		_txt("ENTER: CONTINUAR   ESC: MENU", 320, 336)
 	else:
-		if online: _txt(("O RIVAL ESTÁ ESCOLHENDO A FASE" if amigo and eu == 1 else "RIVAL ENCONTRADO") + pontos, 320, 160, Color("7dffd0"))
+		if online: _txt(("O RIVAL ESTÁ ESCOLHENDO A FASE" if amigo and eu == 1 else "RIVAL ENCONTRADO" + (": " + nome_rival if nome_rival != "" else "")) + pontos, 320, 160, Color("7dffd0"))
 		elif rede.estado == "ligando": _txt("LIGANDO OS DOIS COMPUTADORES" + pontos, 320, 160, Color("7dffd0"))
 		elif not amigo:
 			_txt("PROCURANDO ADVERSÁRIO" + pontos, 320, 140, Color("7dffd0"))
@@ -627,13 +698,14 @@ func _garagem(novo: Array) -> void:
 			if pronto[j]: pronto[j] = online   # online nao volta atras: o rival ja sabe
 			elif Armas.valida(montagem[j]):
 				pronto[j] = true
-				if online: rede.enviar({"t": "pronto", "r": rodada, "m": montagem[j]})
+				if online: rede.enviar({"t": "pronto", "r": rodada, "m": montagem[j], "c": Opcoes.v.cor1})
 			som.tocar("ok" if pronto[j] else "vazio")
 		if pronto[j]: continue
-		if n & S.CIMA: cursor[j] = posmod(cursor[j] - 1, 5)
-		if n & S.BAIXO: cursor[j] = posmod(cursor[j] + 1, 5)
+		if n & S.CIMA: cursor[j] = LINHAS[posmod(LINHAS.find(cursor[j]) - 1, 6)]
+		if n & S.BAIXO: cursor[j] = LINHAS[posmod(LINHAS.find(cursor[j]) + 1, 6)]
 		var d := int(n & S.DIR != 0) - int(n & S.ESQ != 0)
-		if d:
+		if d and cursor[j] == 5: _mudar_cor(j, d)
+		elif d:
 			var s: int = cursor[j]
 			var o := Armas.opcoes(s)
 			var id: String = o[posmod(o.find(montagem[j][s]) + d, o.size())]
@@ -649,6 +721,14 @@ func _garagem(novo: Array) -> void:
 			rede.enviar({"t": "inicio", "r": rodada, "f": f, "s": semente, "m": montagem[0]})
 			_comecar_online(f, semente)
 	elif pronto[0] and pronto[1]: _comecar()
+
+func _mudar_cor(j: int, d: int) -> void:
+	var k := "cor2" if j == 1 and not online else "cor1"
+	var nova := posmod(_cor(j) + d, 4)
+	# dois no mesmo computador: pula a cor que o outro ja usa
+	if not _inteira() and nova == _cor(1 - j): nova = posmod(nova + d, 4)
+	Opcoes.v[k] = nova
+	Opcoes.salvar()
 
 func _comecar() -> void:
 	_abrir_luta(_fase_da_vez(), randi() & 0xffffff)
@@ -667,15 +747,16 @@ func _abrir_luta(f: int, semente: int) -> void:
 	for v in vistas: v.mouse = false
 	sim = S.new(montagem[0], montagem[1], semente, fase_atual)
 	for i in 2:
-		# online cada um ve so o proprio robo, na tela inteira
-		var alt := 360 if online else 179
-		caixas[i].position.y = 0 if online else i * 181
+		var alt := 360 if _inteira() else 179
+		caixas[i].position.y = 0 if _inteira() else i * 181
 		caixas[i].size = Vector2(640, alt)
 		caixas[i].get_child(0).size = Vector2i(640, alt)
-		vistas[i].tela.y = 360 if online else 180
+		vistas[i].tela.y = 360 if _inteira() else 180
 	for v in _ativas():
 		v.rotulo = _botao(v.eu, 10)
 		v.rotulo_esp = _botao(v.eu, 11)
+		v.nomes = [_nome(0), _nome(1)]
+		v.cor_nome = [_cor_txt(0), _cor_txt(1)]
 		v.iniciar(sim)
 	estado = CONTAGEM
 	relogio = 180
@@ -719,8 +800,28 @@ func _txt(s: String, x: float, y: float, cor := Color.WHITE, esc := 1, al := 1) 
 	Letras.escrever(topo, s, Vector2(x, y), cor, esc, al)
 
 func _nome(j: int) -> String:
-	if online: return "VOCÊ" if j == eu else "RIVAL"
-	return "ROBÔ" if j == 1 and contra_robo else "JOGADOR %d" % (j + 1)
+	var meu: String = Opcoes.v.nome1
+	if online:
+		if j == eu: return meu if meu != "" else "VOCÊ"
+		return nome_rival if not nome_rival in ["", meu] else "RIVAL"
+	if j == 1 and contra_robo: return "ROBÔ"
+	var n: String = Opcoes.v["nome%d" % (j + 1)]
+	return n if n != "" else "JOGADOR %d" % (j + 1)
+
+func _desenhar_nomes() -> void:
+	_fundo("city", .6)
+	var total := 1 if depois in ["online", "convite"] else 2
+	_txt("QUEM VAI JOGAR?" if depois != "" else "NOMES", 320, 40, Color("ffd24a"), 3)
+	for j in total:
+		var y := 118 + j * 78 if total == 2 else 150
+		if j == lin: topo.draw_rect(Rect2(130, y - 10, 380, 62), Color(1, .82, .29, .14))
+		_txt("SEU NOME" if total == 1 else "JOGADOR %d" % (j + 1), 320, y, _cor_txt(j))
+		var n: String = Opcoes.v["nome%d" % (j + 1)]
+		var fim := "-".repeat(Opcoes.NOME_MAX - n.length())
+		if j == lin and t / 20 % 2 and fim != "": fim = " " + fim.substr(1)
+		_txt(n + fim, 320, y + 24, Color("ffef9a") if j == lin else Color("c9d2d9"), 3)
+	_txt("ESCREVA NO TECLADO. PODE DEIXAR EM BRANCO", 320, 290, Color("8a8fa8"))
+	_txt("ENTER: CONTINUAR   ESC: MENU" if total == 1 else "ENTER: CONTINUAR   SETAS: ESCOLHER   ESC: MENU", 320, 336)
 
 func _fundo(tema := "city", escuro := .5) -> void:
 	Vista.fundo(topo, tema, Vector2(t * .25, 440), Rect2(0, 0, 640, 360))
@@ -786,7 +887,7 @@ func _desenhar_controles() -> void:
 	_txt("CONTROLES", 320, 12, Color("ffd24a"), 2)
 	for k in 4:
 		var x := 236 + k * 106
-		if k % 2 == 0: _txt("JOGADOR %d" % (k / 2 + 1), x + 53, 38, COR_J[k / 2])
+		if k % 2 == 0: _txt("JOGADOR %d" % (k / 2 + 1), x + 53, 38, COR_TXT[k / 2])
 		_txt(["TECLADO", "CONTROLE"][k % 2], x, 52, Color("8a8fa8"))
 	for i in 14:
 		var y := 68 + i * 19 + (6 if i > 11 else 0)
@@ -799,7 +900,7 @@ func _desenhar_controles() -> void:
 			var x := 236 + k * 106
 			var sel: bool = i == lin and k == col
 			var nome: String = Controles.nome_tecla(Controles.teclas[k / 2][i]) if k % 2 == 0 else Controles.nome_botao(Controles.botoes[k / 2][i])
-			if sel: topo.draw_rect(Rect2(x - 50, y - 4, 100, 15), COR_J[k / 2].darkened(.45))
+			if sel: topo.draw_rect(Rect2(x - 50, y - 4, 100, 15), COR_TXT[k / 2].darkened(.45))
 			if sel and ouvindo: nome = "APERTE..." if t / 15 % 2 else ""
 			_txt(nome, x, y, Color("ffef9a") if sel else Color.WHITE)
 	_txt(("APERTE A NOVA TECLA   ESC: CANCELAR" if col % 2 == 0 else "APERTE O BOTÃO NO CONTROLE   ESC: CANCELAR") if ouvindo else "SETAS: ESCOLHER   ENTER: MUDAR   ESC: VOLTAR", 320, 340)
@@ -829,7 +930,7 @@ func _desenhar() -> void:
 			for j in 2:
 				var n := func(k: int) -> String: return Controles.nome_tecla(Controles.teclas[j][k])
 				var x := 165 + j * 310
-				_txt("JOGADOR %d" % (j + 1), x, 282, COR_J[j])
+				_txt("JOGADOR %d" % (j + 1), x, 282, COR_TXT[j])
 				_txt("MOVER: %s %s %s %s" % [n.call(2), n.call(0), n.call(3), n.call(1)] if j == 0 else "MOVER: SETAS" if Controles.teclas[1][0] == KEY_LEFT else "MOVER: %s %s" % [n.call(0), n.call(1)], x, 296)
 				_txt("PULO: %s   ARMAS: %s %s %s %s" % [n.call(4), n.call(5), n.call(6), n.call(7), n.call(8)], x, 309)
 				_txt("ESPECIAL: %s   TRAVAR: %s   SAIR: %s" % [n.call(11), n.call(9), n.call(10)], x, 322)
@@ -842,6 +943,7 @@ func _desenhar() -> void:
 			_fundo("ind", .78)
 			Ajuda.desenhar(topo, lin, t)
 		ONLINE, CODIGO, ESPERA: _desenhar_online()
+		NOMES: _desenhar_nomes()
 		GARAGEM:
 			_fundo(Fases.TABELA[fase % Fases.TABELA.size()].tema)
 			_txt("TROQUE ATÉ UMA PEÇA" if ajuste else "GARAGEM", 320, 14, Color("ffd24a"), 2)
@@ -849,23 +951,27 @@ func _desenhar() -> void:
 			for j in 2: _painel_garagem(j)
 			_txt("CIMA/BAIXO: PEÇA   LADOS: TROCAR   PULO: PRONTO   ESC: MENU", 320, 346, Color("8a8fa8"))
 		_:
-			var py := 6 if online else 176
-			if not online: topo.draw_rect(Rect2(0, 179, 640, 2), Color("0d0d15"))
+			var py := 6 if _inteira() else 176
+			if not _inteira(): topo.draw_rect(Rect2(0, 179, 640, 2), Color("0d0d15"))
 			var falta := maxi(0, (S.TEMPO - int(sim.e.tick)) / 60)
 			topo.draw_rect(Rect2(270, py - 4, 100, 15), Color("0d0d15"))
-			_txt("%d" % placar[0], 282, py, COR_J[0])
+			_txt("%d" % placar[0], 282, py, _cor_txt(0))
+			for k in 2:
+				# tela inteira: um de cada lado do placar; dividida: cada um no seu canto
+				if _inteira(): _txt(_nome(k), 264 + k * 112, py, _cor_txt(k), 1, 2 - k * 2)
+				else: _txt(_nome(k), 8, 6 + k * 181, _cor_txt(k), 1, 0)
 			_txt("%d:%02d" % [falta / 60, falta % 60] if falta > 0 else "FECHANDO", 320, py, Color.WHITE if falta > 0 else Color("ff6a4a"))
-			_txt("%d" % placar[1], 358, py, COR_J[1])
+			_txt("%d" % placar[1], 358, py, _cor_txt(1))
 			if estado == CONTAGEM:
 				_txt("%d" % ceili(relogio / 60.0), 320, 78, Color("ffd24a"), 4)
 				_txt("BAIXO + PULO: DESCER DA PLATAFORMA", 320, 122, Color("ffef9a"))
 			elif estado == LUTA and sim.e.tick < 45: _txt("LUTEM!", 320, 78, Color("ffd24a"), 4)
 			elif estado == FIM_ROUND:
-				_txt("EMPATE" if ultimo == 2 else "ROUND: " + _nome(ultimo), 320, 80, Color.WHITE if ultimo == 2 else COR_J[ultimo], 3)
+				_txt("EMPATE" if ultimo == 2 else "ROUND: " + _nome(ultimo), 320, 80, Color.WHITE if ultimo == 2 else _cor_txt(ultimo), 3)
 			elif estado == FIM_PARTIDA:
 				topo.draw_rect(Rect2(0, 0, 640, 360), Color(0, 0, 0, .55))
 				var v := 0 if placar[0] > placar[1] else 1
-				_txt("VITÓRIA: " + _nome(v), 320, 130, COR_J[v], 4)
+				_txt("VITÓRIA: " + _nome(v), 320, 130, _cor_txt(v), 4)
 				_txt("%d - %d" % [placar[0], placar[1]], 320, 195, Color.WHITE, 3)
 				_txt(("ESPERANDO O RIVAL ACEITAR..." if revanche[eu] else ("O RIVAL QUER REVANCHE!   PULO: ACEITAR" if revanche[1 - eu] else "PULO: REVANCHE")) if online else "PULO: VOLTAR AO MENU", 320, 240)
 				if online: _txt("ESC: SAIR", 320, 258, Color("c9d2d9"))
@@ -890,8 +996,8 @@ func _desenhar_mira() -> void:
 func _painel_garagem(j: int) -> void:
 	var x := 12 + j * 314
 	topo.draw_rect(Rect2(x, 52, 302, 284), Color(.07, .08, .14, .88))
-	topo.draw_rect(Rect2(x, 52, 302, 284), COR_J[j].darkened(.4), false, 1)
-	_txt(_nome(j) + (" - " + Robo.NIVEIS[Opcoes.v.dificuldade].nome if j == 1 and contra_robo else ""), x + 10, 62, COR_J[j], 1, 0)
+	topo.draw_rect(Rect2(x, 52, 302, 284), _cor_txt(j).darkened(.4), false, 1)
+	_txt(_nome(j) + (" - " + Robo.NIVEIS[Opcoes.v.dificuldade].nome if j == 1 and contra_robo else ""), x + 10, 62, _cor_txt(j), 1, 0)
 	if (j == 1 and contra_robo or online and j != eu) and not ajuste:
 		_txt("MONTAGEM SECRETA", x + 151, 180, Color("8a8fa8"))
 		if online: _txt("PRONTO!" if pronto[j] else "ESCOLHENDO...", x + 151, 322, Color("7dffd0") if pronto[j] else Color("ffef9a"))
@@ -899,13 +1005,20 @@ func _painel_garagem(j: int) -> void:
 	var base := Vector2(x + 151, 142)
 	topo.draw_rect(Rect2(x + 91, 142, 120, 3), Color("474d5c"))
 	DesenhoMecha.desenhar(topo, _boneco(j, montagem[j]), base, t)
-	for linha in 5:
-		# o chassi aparece primeiro
-		var s := posmod(linha - 1, 5)
-		var y := 154 + linha * 18
+	for linha in 6:
+		var s: int = LINHAS[linha]
+		var y := 153 + linha * 15
 		var sel: bool = cursor[j] == s and not (j == 1 and contra_robo or online and j != eu)
+		if sel: topo.draw_rect(Rect2(x + 4, y - 4, 294, 15), Color(_cor_txt(j), .22))
+		if s == 5:
+			_txt("COR", x + 10, y, Color("8a8fa8"), 1, 0)
+			_txt(("< %s >" if sel and not pronto[j] else "%s") % COR_NOME[_cor(j)], x + 140, y)
+			for k in 4:
+				var q := Rect2(x + 204 + k * 16, y - 1, 10, 9)
+				if k == _cor(j): topo.draw_rect(q.grow(2), Color.WHITE)
+				topo.draw_rect(q, COR_TXT[k])
+			continue
 		var id: String = montagem[j][s]
-		if sel: topo.draw_rect(Rect2(x + 4, y - 5, 294, 17), Color(COR_J[j], .22))
 		_txt(Armas.SLOTS[s], x + 10, y, Color("8a8fa8"), 1, 0)
 		var mudou: bool = ajuste and id != anterior[j][s]
 		_txt(("< %s >" if sel and not pronto[j] else "%s") % Armas.nome(id), x + 140, y, Color("7dffd0") if mudou else Color.WHITE)
@@ -913,8 +1026,9 @@ func _painel_garagem(j: int) -> void:
 		elif id != "":
 			_txt(Armas.TABELA[id].estilo, x + 232, y, Color("ffd24a"))
 			_txt("%d" % Armas.TABELA[id].custo, x + 292, y, Color.WHITE, 1, 2)
-	var atual: String = montagem[j][cursor[j]]
+	var atual: String = montagem[j][cursor[j]] if cursor[j] < 5 else ""
 	if online and j != eu: _txt("MONTAGEM DO ROUND ANTERIOR", x + 151, 248, Color("8a8fa8"))
+	elif cursor[j] == 5: _txt("SÓ MUDA O VISUAL. NÃO CONTA COMO TROCA DE PEÇA", x + 151, 248, Color("c9d2d9"))
 	elif not (j == 1 and contra_robo):
 		_txt(Chassis.TABELA[atual].desc if cursor[j] == 4 else Armas.TABELA[atual].desc if atual != "" else ("BRAÇO LIVRE: INVESTIDA E COLETA" if cursor[j] < 2 else "SEM EQUIPAMENTO"), x + 151, 240 if cursor[j] == 4 else 248, Color("c9d2d9"))
 		if cursor[j] == 4: _txt(Chassis.TABELA[atual].esp.nome + ": " + Chassis.TABELA[atual].esp.desc, x + 151, 251, Color("7dffd0"))

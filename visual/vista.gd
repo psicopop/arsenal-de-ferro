@@ -10,6 +10,8 @@ var rotulo_esp := "E"     # tecla da habilidade
 var mouse := false        # quem joga aqui esta mirando com o mouse
 var mouse_em := Vector2.ZERO
 var mouse_arma := 1       # arma do clique direito
+var nomes := ["", ""]      # escritos em cima de cada um
+var cor_nome := [Color.WHITE, Color.WHITE]
 var cam := Vector2.ZERO
 var tremor := 0.0
 var empurrao := Vector2.ZERO   # coice da camera
@@ -205,6 +207,13 @@ func _draw() -> void:
 		if sim.a_pe(i) and p.vida > 0: DesenhoMecha.piloto(self, p, (Vector2(p.x, p.y) / U - c).round(), i, t)
 	for m in sim.e.mechas:
 		if not m.morto: _ligado(m, c)
+	for i in [1 - eu, eu]:
+		var b := sim.corpo(i)
+		if b.vida <= 0: continue
+		# a pe, o aviso de entrar no robo ocupa o lugar do nome
+		if i == eu and sim.a_pe(i) and sim.vazio_perto(i) >= 0: continue
+		# acima da ponta da espada erguida
+		Letras.escrever(self, nomes[i], (Vector2(b.x, b.y - b.alt) / U - c).round() + Vector2(0, -16 if sim.a_pe(i) else -31), cor_nome[i], 1, 1)
 	for p in sim.e.tiros: _tiro(p, Vector2(p.x, p.y) / U - c, c)
 	for p in part:
 		var k: float = float(p[4]) / p[5]
@@ -363,7 +372,7 @@ func _painel(c: Vector2) -> void:
 	elif m.chao:
 		for it in sim.e.itens:
 			if it.id != "caixa" and it.id != "" and it.idade > 35 and absi(it.x - m.x) < 18 * 256 and absi(it.y - m.y) < 30 * 256 and m.armas[0].id != "" and m.armas[1].id != "":
-				Letras.escrever(self, "SEGURE BAIXO: " + Armas.nome(it.id), Vector2(m.x, m.y) / U - c + Vector2(0, -74), Color("ffef9a"), 1, 1)
+				Letras.escrever(self, "SEGURE BAIXO: " + Armas.nome(it.id), Vector2(m.x, m.y) / U - c + Vector2(0, -90), Color("ffef9a"), 1, 1)
 				break
 
 func _armas(m: Dictionary) -> void:

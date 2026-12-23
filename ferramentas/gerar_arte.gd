@@ -5,6 +5,8 @@ extends SceneTree
 const COR := {
 	"p1": {"a": "5a9cf5", "b": "3a66c4", "v": "ffd24a", "c": "e6e2d6"},
 	"p2": {"a": "f5664c", "b": "b8343e", "v": "7dffd0", "c": "f0dcb4"},
+	"p3": {"a": "5fc46a", "b": "2f8048", "v": "ffb0e0", "c": "e8ecd0"},
+	"p4": {"a": "f2c23e", "b": "b5741f", "v": "6ad0ff", "c": "fbf1d0"},
 	"p0": {"a": "a0ab8c", "b": "6e7a62", "v": "5a6070", "c": "b8b8a8"}}
 const FIXO := {"g": "98a3b6", "d": "626b80", "k": "33374a", "w": "c9d2d9", "y": "d9a441", "e": "8be9ff", "r": "e0503c"}
 const FORA := "14141f"

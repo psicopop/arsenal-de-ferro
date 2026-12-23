@@ -127,6 +127,8 @@ func _roteiro() -> void:
 	for i in 2: js[i].auto = [0, 0]
 	await espera(3)
 	js[1].montagem[0] = ["escopeta", "", "", "", "esfera"]
+	Opcoes.v.nome1 = "ANA"
+	Opcoes.v.cor1 = 2
 	js[1].montagem_j2 = ["", "", "", "", "aranha"]
 	await toque(0, 0, S.BAIXO)
 	await toque(0, 0, S.PULO)
@@ -137,6 +139,12 @@ func _roteiro() -> void:
 	js[1]._entrar_sala(js[0].codigo)
 	await espera(40)
 	ok(js[0].online and js[1].online and js[0].eu == 0 and js[1].eu == 1, "os dois se ligam")
+	ok(js[0].nome_rival == "ANA" and js[1].nome_rival == "ANA" and js[0].cor_rival == 2, "nome e cor chegam ao outro lado")
+	ok(js[0]._cor(0) == 2 and js[0]._cor(1) == 3 and js[1]._cor(1) == 2 and js[1]._cor(0) == 3, "cores iguais: cada um ve a sua, e a do rival muda")
+	js[0].nome_rival = "BIA"
+	ok(js[0]._nome(1) == "BIA" and js[0]._nome(0) == "ANA", "nome do rival aparece")
+	js[0]._mensagem({"t": "x", "c": 99})
+	ok(js[0].cor_rival == 3, "cor invalida do rival e corrigida")
 	ok(js[0].estado == 6 and js[1].estado == 11, "quem criou escolhe a fase")
 	await toque(0, 0, S.DIR)
 	await toque(0, 0, S.DIR)

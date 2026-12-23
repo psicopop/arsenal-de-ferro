@@ -42,7 +42,7 @@ func _passo() -> void:
 			if vistos.has("fim"): quit()
 			elif n == 20:
 				j.estado = 7
-			elif n > 92 and n % 10 == 0: j.auto[0] = 16
+			elif n > 100 and n % 10 == 0: j.auto[0] = 16
 		7:
 			_foto("controles")
 			if n == 38: j.estado = 8
@@ -52,7 +52,10 @@ func _passo() -> void:
 		12:
 			j.lin = clampi((n - 61) / 10, 0, 2)
 			if n % 10 == 9: _foto("ajuda%d" % (j.lin + 1))
-			if n == 92: j.estado = 0
+			if n == 92: j._pedir_nomes("")
+		13:
+			_foto("nomes")
+			if n == 100: j.estado = 0
 		6:
 			j.fase = OS.get_cmdline_user_args()[1].to_int()
 			_foto("fase")

@@ -21,6 +21,20 @@ func limpar() -> void:
 	for arq in [Controles.arquivo, Opcoes.arquivo, ARQ]:
 		if FileAccess.file_exists(arq): DirAccess.remove_absolute(arq)
 
+func letra(k: int, l: String) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = k
+	ev.keycode = k
+	ev.unicode = l.unicode_at(0) if l != "" else 0
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await process_frame
+	await process_frame
+	tecla(k, false)
+	await process_frame
+	await process_frame
+	await espera(3)
+
 func espera(n: int) -> void:
 	for i in n: await physics_frame
 
@@ -106,16 +120,36 @@ func _roteiro() -> void:
 	ok(j.estado == 6 and Opcoes.v.dificuldade == 2, "escolhe a dificuldade do robo")
 	await toque(KEY_ENTER)
 	ok(j.robo.nivel == Robo.NIVEIS[2], "robo usa a dificuldade escolhida")
+	ok(j._ativas().size() == 1 and j._nome(1) == "ROBÔ" and j._cor(0) != j._cor(1), "sozinho, so uma tela e cores diferentes")
 	await toque(KEY_ESCAPE)
 	await toque(KEY_S)
 	await toque(KEY_SPACE)
+	ok(j.estado == 13 and j.lin == 0, "em dupla, pergunta os nomes")
+	for k in [[KEY_W, "w"], [KEY_SPACE, " "], [KEY_S, "ã"], [KEY_X, "$"], [KEY_M, "m"], [KEY_BACKSPACE, ""]]: await letra(k[0], k[1])
+	ok(Opcoes.v.nome1 == "W Ã" and j.estado == 13, "letras escrevem, sem mexer no menu")
+	await toque(KEY_ENTER)
+	for k in 14: await letra(KEY_B, "b")
+	ok(Opcoes.v.nome2 == "BBBBBBBBBB", "nome tem limite de tamanho")
+	await toque(KEY_ENTER)
 	ok(j.estado == 6, "jogar abre a escolha de fase")
+	ok(j._nome(0) == "W Ã" and j._ativas().size() == 2, "nomes valem na luta, com a tela dividida")
+	Opcoes.v = Opcoes.PADRAO.duplicate()
+	Opcoes.carregar()
+	ok(Opcoes.v.nome1 == "W Ã" and Opcoes.v.nome2 == "BBBBBBBBBB", "nomes sao salvos e lidos")
+	ok(Opcoes.limpar_nome(" <b>é#\n") == "<B>É" and Opcoes.limpar_nome(5) == "", "nome estranho e limpo")
 	ok(j.fase == Fases.TABELA.size(), "fase aleatoria e o padrao")
 	await toque(KEY_D)
 	await toque(KEY_D)
 	await toque(KEY_SPACE)
 	ok(j.estado == 1 and not j.contra_robo, "menu abre garagem para dois")
 	ok(j.cursor == [4, 4], "garagem comeca pelo chassi")
+	await toque(KEY_W)
+	ok(j.cursor[0] == 5 and j._cor(0) == 0 and j._cor(1) == 1, "linha da cor na garagem")
+	await toque(KEY_D)
+	ok(j._cor(0) == 2, "a cor do outro jogador e pulada")
+	await toque(KEY_A)
+	ok(j._cor(0) == 0, "cor volta")
+	await toque(KEY_S)
 	await toque(KEY_D)
 	ok(j.montagem[0][4] == "tanque", "troca de chassi")
 	await toque(KEY_A)

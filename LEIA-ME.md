@@ -13,8 +13,8 @@ Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat
 - `visual/controles.gd`: teclas e botões padrão. As escolhas do jogador ficam salvas fora do projeto.
 - `arte/fases/`: cenários e explosões de Luis Zuno (@ansimuz), de uso livre. Fontes em `CREDITOS.txt`.
 - `visual/som.gd`: qual som e qual música toca em cada momento. `audio/`: arquivos e `CREDITOS.txt`.
-- `visual/opcoes.gd`: volumes, vibração, tremor e tela cheia.
-- `ferramentas/gerar_arte.gd`: recria os PNGs. **Sobrescreve** o que estiver em `arte/`; com nomes no fim (`-- laser gancho`), só essas peças.
+- `visual/opcoes.gd`: volumes, vibração, tremor, tela cheia, nomes e cores dos jogadores.
+- `ferramentas/gerar_arte.gd`: recria os PNGs. **Sobrescreve** o que estiver em `arte/`; com nomes no fim (`-- laser gancho`), só essas peças. As cores dos robôs são as paletas `p1` a `p4` (`p0` é o robô vazio); os nomes e as cores das letras ficam em `principal.gd` (`COR_NOME`, `COR_TXT`).
 - `testes/`: regras e equilíbrio (`testar.gd`), dois jogadores no teclado (`teclado.gd`), luta online com internet ruim simulada (`online.gd`), ritmo por chassi (`ritmo.gd`), bots por fase e nível (`bots.gd`) volume dos arquivos e da mistura (`volume.gd`, `mistura.gd`) e capturas de tela (`captura.gd`, `vitrine.gd`).
 
 ## Gerar uma versão para enviar

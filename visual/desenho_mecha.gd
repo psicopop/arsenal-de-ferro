@@ -34,14 +34,17 @@ static func _propulsor(ci: CanvasItem, p: Vector2, t: int) -> void:
 	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-4, 0), p + Vector2(4, 0), p + Vector2(-2, c + 6)]), Color("ff8a3c"))
 	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-2, 0), p + Vector2(2, 0), p + Vector2(-1, c)]), Color("fff2b0"))
 
+## Cor de cada jogador: numero da paleta (p1 a p4 em arte/). So visual, nunca entra na luta.
+static var cores := [0, 1]
+
 static func paleta(m: Dictionary) -> String:
 	var j: int = m.piloto if m.piloto >= 0 else m.ultimo
-	return "p%d" % (j + 1)
+	return "p%d" % (cores[j] + 1) if j >= 0 else "p0"
 
 static func piloto(ci: CanvasItem, p: Dictionary, base: Vector2, jogador: int, t: int) -> void:
 	if p.inv > 0 and t / 3 % 2: return
 	var f: int = p.face
-	var j := "p%d" % (jogador + 1)
+	var j := "p%d" % (cores[jogador] + 1)
 	_raiz = Transform2D(0, Vector2(f, 1), 0, base)
 	var passo := sin(p.x / 256.0 / 3.0) * 3 if p.chao and absi(p.vx) > 40 else 1.5
 	if p.jato: _propulsor(ci, Vector2(-4, -6), t)
