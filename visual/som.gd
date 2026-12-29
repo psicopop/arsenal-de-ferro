@@ -14,6 +14,8 @@ const GRAVADOS := {
 	"teia": [["laserSmall", 4, -6, 1.8]],
 	"enroscou": [["doorClose", 1, -6, 2.0]],
 	"pulso": [["forceField", 5, -3, .6], ["lowFrequency_explosion", 2, -5, 1.6]],
+	"casco_tanque": [["laserLarge", 5, -7, .8]],
+	"casco_esfera": [["laserLarge", 5, -9, 1.1]],
 	"pistola": [["laserSmall", 4, -4, 1.0]],
 	"espada": [["sword", 4, -8, .8]],
 	"golpe": [["sword_clash", 4, -8, .7], ["impactMetal", 5, 0, .6]],
@@ -152,6 +154,7 @@ func eventos(lista: Array) -> void:
 	var feitos := {}
 	for ev in lista:
 		var n: String = ev[3] if ev[0] == "tiro" else ev[0]
+		if n in ["casco_padrao", "casco_aranha", "casco_aereo"]: n = "rifle"
 		if ev[0] == "faisca" or feitos.has(n): continue
 		feitos[n] = true
 		tocar(n)

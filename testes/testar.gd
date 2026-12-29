@@ -72,7 +72,8 @@ func _init() -> void:
 	var antes: int = s.e.mechas[1].vida
 	s.passo(Simulacao.TIRO[0], 0)
 	for i in 20: s.passo(0, 0)
-	ok(s.e.mechas[1].vida < antes, "sem braco ainda ha soco")
+	ok(s.e.mechas[1].vida < antes, "sem o braco direito ainda ha como atacar")
+	_reserva(a)
 	_corpo_a_corpo(a)
 	_mira_livre(a)
 	_vazios(a)
@@ -377,6 +378,45 @@ func _plana(m1: Array, m2: Array, dist: int, x := 40) -> Simulacao:
 		s.e.mechas[k].x = x * Simulacao.T + k * dist * 256
 		s.e.mechas[k].y = 60 * Simulacao.T
 	return s
+
+## Arma de reserva: aparece sem bala, sem arma ou sem braco; pega o piloto; some com a chave desligada
+func _reserva(a: Array) -> void:
+	var S := Simulacao
+	for ch in Chassis.TABELA:
+		var id := "casco_" + String(ch)
+		var nome: String = ch + ": reserva "
+		for caso in ["sem bala", "sem arma", "sem braco"]:
+			var s := _plana(["" if caso == "sem arma" else "rifle", "", "", "", ch], a, 150)
+			var m: Dictionary = s.e.mechas[0]
+			if caso == "sem bala": m.armas[0].mun = 0
+			if caso == "sem braco": s._ferir_braco(m, 0, 9999)
+			for i in 120: s.passo(S.TIRO[0], 0)
+			ok(s.e.mechas[1].vida < s.e.mechas[1].vida_max, nome + caso)
+		# tiro reto no piloto em pe no chao, de perto e de longe
+		for d in [40, 150, 280]:
+			var s := _plana(["", "", "", "", ch], a, d)
+			s.e.pilotos[1].dentro = -1
+			s.e.pilotos[1].x = s.e.mechas[1].x
+			s.e.pilotos[1].y = s.e.mechas[1].y
+			s.e.mechas[1].morto = true
+			for i in 90: s.passo(S.TIRO[0], 0)
+			ok(s.e.pilotos[1].vida <= 0, nome + "acerta o piloto a %d px" % d)
+		var r: Dictionary = Armas.TABELA[id]
+		var f: Dictionary = Armas.TABELA.rifle
+		ok(int(r.dano) * int(f.recarga) < int(f.dano) * int(r.recarga) * 3 / 4, nome + "e mais fraca que o rifle")
+	# com bala, vale a arma do braco
+	var s := _plana(["rifle", "", "", "", "tanque"], a, 150)
+	s.passo(S.TIRO[0], 0)
+	ok(s.e.tiros[0].id == "rifle", "com bala, atira com o rifle")
+	Armas.reserva_ligada = false
+	s = _plana(["rifle", "", "", "", "tanque"], a, 150)
+	s.e.mechas[0].armas[0].mun = 0
+	for i in 60: s.passo(S.TIRO[0], 0)
+	ok(s.e.tiros.is_empty(), "chave desligada: sem bala, nao atira")
+	s = _plana(["", "", "", "", "tanque"], a, 150)
+	s.passo(S.TIRO[0], 0)
+	ok(s.e.mechas[0].soco > 0, "chave desligada: braco vazio volta ao soco")
+	Armas.reserva_ligada = true
 
 func _corpo_a_corpo(a: Array) -> void:
 	for ch in Chassis.TABELA:

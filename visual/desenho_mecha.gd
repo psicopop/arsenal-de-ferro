@@ -155,6 +155,12 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 	if m.armas[2].id != "":
 		var ac := -.6 if m.armas[2].id == "morteiro" else -.15
 		_peca(ci, m.armas[2].id, Vector2(-9, -47 if m.ch != "aranha" else -40) + o, Vector2(7, 5), ac, cor)
+	# arma de reserva: um cano curto no casco, so quando esta em uso
+	if m.piloto >= 0 and Armas.reserva_de(m) != "":
+		ci.draw_set_transform_matrix(_raiz)
+		var grosso := 5 if m.ch in ["tanque", "esfera"] else 3
+		ci.draw_rect(Rect2(6, -11 - grosso / 2, 15, grosso + 2), Color("14141f"))
+		ci.draw_rect(Rect2(7, -10 - grosso / 2, 13, grosso), Color("98a3b6"))
 	# braco direito, na frente
 	var ombro := Vector2(-2, -36) + o
 	if m.braco[0] > 0:
@@ -165,7 +171,7 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 			ad = 0.0
 			ombro.x += minf(m.soco, 11 - m.soco) * 2
 		if vazio: ad = 1.0
-		if id != "": ombro -= Vector2.from_angle(ang) * clampf((m.rec[0] - int(Armas.TABELA[id].recarga) + 8) * .6, 0, 5)
+		if id != "" and m.armas[0].mun != 0: ombro -= Vector2.from_angle(ang) * clampf((m.rec[0] - int(Armas.TABELA[id].recarga) + 8) * .6, 0, 5)
 		_peca(ci, j + "_braco", ombro, Vector2(2, 4), ad, cor)
 		if id != "": _peca(ci, id, ombro + Vector2.from_angle(ad) * 11, Vector2(5, 4), ad, cor)
 		_peca(ci, j + "_ombro", Vector2(-2, -38) + o, Vector2(6, 6), 0, cor)

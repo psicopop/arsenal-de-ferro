@@ -70,7 +70,7 @@ static func _armas(ci: CanvasItem) -> void:
 		var gasta := "ENERGIA" if a.municao < 0 else "%d TIROS" % a.municao
 		_ficha(ci, k, id, a.nome, Armas.SLOTS[a.slot] + "   " + gasta, a.desc)
 		k += 1
-	_ficha(ci, k, "", "SOCO", "BRAÇO VAZIO", "PERDEU O BRAÇO OU A ARMA? BATA ASSIM")
+	_ficha(ci, k, "", "SOCO", "BRAÇO VAZIO", "SEM ARMA NO BRAÇO ESQUERDO? BATA ASSIM" if Armas.reserva_ligada else "PERDEU O BRAÇO OU A ARMA? BATA ASSIM")
 
 static func _ficha(ci: CanvasItem, k: int, id: String, nome: String, onde: String, desc: String) -> void:
 	var o := Vector2(12 + k % 2 * 312, 38 + k / 2 * 50)
@@ -94,6 +94,7 @@ static func _robos(ci: CanvasItem, t: int) -> void:
 		DesenhoMecha.desenhar(ci, Simulacao._mecha(["rifle", "", "", "", ch], 0, 0, 1, k % 2), Vector2(48, y + 47), t)
 		_t(ci, d.nome, 98, y + 8, OURO)
 		_t(ci, d.desc, 98, y + 21)
+		if Armas.reserva_ligada: _t(ci, "SEM BALA: " + Armas.nome(Armas.reserva(ch)), 480, y + 8, FRACO, 1, 2)
 		_t(ci, "ESPECIAL: " + d.esp.nome + ". " + d.esp.desc, 98, y + 34, VERDE)
 		var barras := [["VIDA", d.vida, 1450.0], ["RAPIDEZ", d.vel, 860.0], ["CARGA", d.peso, 110.0]]
 		for b in 3:

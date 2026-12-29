@@ -89,17 +89,23 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	var dist := maxi(absi(dx), absi(dy))
 	var ids := []
 	for a in m.armas: ids.append(a.id if a.mun != 0 else "")
+	var desarmado: bool = ids[0] == "" and ids[2] == ""
+	var alvo := _objetivo(sim, eu, m, ids)
+	# sem a arma do braco, atira com a do chassi, mas continua atras de municao
+	var reserva := Armas.reserva_de(m)
+	if reserva != "": ids[0] = reserva
 	var barreira := _barreira(sim, m.x, m.y - m.alt / 2, v[0], v[1])
 	var d := Simulacao.direcao_para(dx, dy, 16)
 	var w := Simulacao.vetor(d)
 	var erro := absi(dx * w.y - dy * w.x) / 256
+	# o tiro reto da reserva sai do casco, e nao do meio do robo
+	if reserva != "" and w.y == 0: erro = absi(v[1] - m.y + Simulacao.CASCO) / U
 	var folga: float = maxf(9, v[2] / U * .42) * nivel.folga
-	var alinhado := barreira != 1 and erro < folga and dist < 420
+	var alinhado := barreira != 1 and erro < folga and dist < (300 if reserva != "" else 420)
 
 	# ---- para onde ir
 	_atravessa = false
 	_reto = false
-	var alvo := _objetivo(sim, eu, m, ids)
 	var dir := Vector2i.ZERO
 	var curto: bool = ids[0] in ["", "escopeta"] and ids[2] == ""
 	if ids[1] == "chamas" and ids[0] != "canhao" and ids[0] != "laser" and ids[2] != "morteiro": curto = true
@@ -109,7 +115,7 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	else:
 		if alvo.is_empty(): alvo = [v[0], v[1] + v[2] / 2]
 		dir = _seguir(sim, m, Rotas.tipo_de(m.ch), alvo)
-	if nivel.esperto and (ids[0] == "" and ids[2] == "" or m.vida < m.vida_max / 6) and not (m.ant & Simulacao.SAIR):
+	if nivel.esperto and (desarmado or m.vida < m.vida_max / 6) and not (m.ant & Simulacao.SAIR):
 		var k := _vazio(sim, m, 2)
 		if k >= 0 and sim.e.mechas[k].vida > m.vida and _armado(sim.e.mechas[k]):
 			_larguei = sim.e.pilotos[eu].dentro
@@ -173,8 +179,8 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	if m.prep > 0 and m.prep_slot == 0: atirar = barreira != 1
 	if barreira == 0 and perto_v and ids[1] == "espada" and absi(dx) < 62 and not m.pane and rng.randf() < nivel.corte:
 		return _virar(c, dx) | Simulacao.TIRO[1]
-	if barreira == 0 and perto_v and absi(dx) < 46 and m.energia > 300 and (ids[0] == "" or ids[1] == "") and rng.randf() < nivel.corte * .3:
-		if m.ant & (Simulacao.TIRO[0] | Simulacao.TIRO[1]) == 0: return _virar(c, dx) | Simulacao.TIRO[0 if m.armas[0].id == "" else 1]
+	if barreira == 0 and perto_v and absi(dx) < 46 and m.energia > 300 and (ids[0] == "" or (ids[1] == "" and (reserva == "" or m.armas[1].id == ""))) and rng.randf() < nivel.corte * .3:
+		if m.ant & (Simulacao.TIRO[0] | Simulacao.TIRO[1]) == 0: return _virar(c, dx) | Simulacao.TIRO[0 if m.armas[0].id == "" and reserva == "" else 1]
 	if ids[1] == "escudo" and m.energia > 220:
 		if _escudo > 0:
 			_escudo -= 1
@@ -206,7 +212,7 @@ func _habilidade(sim: Simulacao, eu: int, m: Dictionary, r: Dictionary, dx: int,
 		"padrao": usa = nivel.esquiva > 0 and _perigo(sim, eu, m) and rng.randf() < nivel.esquiva * .1
 		"tanque":
 			# finca quando esta mirando de longe; solta se perder a mira
-			usa = vendo and m.chao and dist > 80 and (ids[0] in ["rifle", "canhao", "laser"] or ids[2] == "misseis") and (m.esp_t > 0 or (m.energia > 600 and rng.randf() < sorte * 2))
+			usa = vendo and m.chao and dist > 80 and (ids[0] in ["rifle", "canhao", "laser", "casco_tanque"] or ids[2] == "misseis") and (m.esp_t > 0 or (m.energia > 600 and rng.randf() < sorte * 2))
 		"aranha": usa = vendo and dist < 220 and r.get("lento", 1) == 0 and rng.randf() < sorte * 2
 		"esfera": usa = dist < 75 and rng.randf() < sorte * 2 or nivel.esquiva > 0 and _perigo(sim, eu, m) and rng.randf() < nivel.esquiva * .04
 		"aereo": usa = vendo and not m.chao and dy > 15 and dy < 110 and absi(dx) > 30 and absi(dx) < 150 and absi(absi(dx) - dy * 13 / 10) < 45 and rng.randf() < sorte * 4

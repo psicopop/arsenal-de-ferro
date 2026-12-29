@@ -1,8 +1,10 @@
 extends SceneTree
-## Mede os bots. godot --headless --path . -s res://testes/bots.gd -- FASE NIVEL1 NIVEL2 [LUTAS]
+## Mede os bots. godot --headless --path . -s res://testes/bots.gd -- FASE NIVEL1 NIVEL2 [LUTAS] [sem]
+## "sem" desliga a arma de reserva dos chassis, para comparar.
 ## "caca" = segundos ate o primeiro dano; "arrasto" = parte do tempo sem linha de tiro.
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
+	Armas.reserva_ligada = not "sem" in a
 	var fase := a[0].to_int()
 	var lutas := a[3].to_int() if a.size() > 3 else 24
 	var res := [0, 0, 0]

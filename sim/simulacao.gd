@@ -29,6 +29,7 @@ const FREIO := 90          # quanto o golpe de perto segura quem ataca, por tick
 const EMPURRA := 1400      # velocidade com que o golpe afasta quem apanha
 const RECUA := 450         # e quem bate
 const RECUA_MURO := 1700   # se quem apanha nao tem para onde ir, quem bate sai de perto
+const CASCO := 10 * U       # altura da arma de reserva
 const FIRME := 12          # ticks fincado ate o Tanque ganhar o bonus
 
 const VEL_PILOTO := 330
@@ -659,6 +660,9 @@ func _agir(i: int, c: int) -> void:
 			continue
 		var id: String = m.armas[s].id
 		var novo: bool = m.ant & TIRO[s] == 0
+		if s == 0 and Armas.reserva_de(m) != "":
+			if m.rec[0] == 0: _atirar_reserva(i, m, c & MIRAR != 0)
+			continue
 		if id == "":
 			# braco vazio ou perdido: soco
 			if s < 2 and novo and m.rec[s] == 0 and not m.pane:
@@ -790,6 +794,19 @@ func _boca(i: int, x: int, y: int, v: Vector2i, cano: int) -> Vector2i:
 			if not _dentro(a, x + v.x * d, y + v.y * d, 3 * U): continue
 			return Vector2i(clampi(x + v.x * d, a.x - a.ml + 1, a.x + a.ml - 1), clampi(y + v.y * d, a.y - a.alt + 1, a.y - 1))
 	return Vector2i(x + v.x * cano, y + v.y * cano)
+
+## Arma do chassi. O tiro reto sai do casco, baixo o bastante para acertar o piloto a pe;
+## na diagonal e com o mouse sai do ombro, de onde a mira e medida.
+func _atirar_reserva(i: int, m: Dictionary, mouse: bool) -> void:
+	var id := Armas.reserva_de(m)
+	var a: Dictionary = Armas.TABELA[id]
+	var v := vetor(m.mira)
+	var baixo: bool = v.y == 0 and not mouse
+	var boca := _boca(i, m.x, m.y - (CASCO if baixo else int(m.alt) - 11 * U), v, 24)
+	m.rec[0] = int(a.recarga)
+	if not firme(m): m.vx -= v.x * int(a.recuo) / U
+	eventos.append(["tiro", boca.x, boca.y, id, m.mira])
+	_tiro(i, id, boca.x, boca.y, v.x * int(a.vel) / U, v.y * int(a.vel) / U)
 
 func _disparar(i: int, s: int) -> void:
 	var m: Dictionary = corpo(i)

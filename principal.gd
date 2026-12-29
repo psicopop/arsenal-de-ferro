@@ -872,7 +872,7 @@ func _sentir(lista: Array) -> void:
 		var melhor := [0.0, 0.0, 0.0]
 		for ev in lista:
 			var f: Array = FORCA.get(ev[0], [])
-			if ev[0] == "tiro": f = {"canhao": [.5, 1.0, .22], "escopeta": [.4, .7, .14], "morteiro": [.3, .5, .12], "rifle": [.2, 0.0, .05], "laser": [.8, .4, .22], "chamas": [.25, .1, .12]}.get(ev[3], [])
+			if ev[0] == "tiro": f = {"canhao": [.5, 1.0, .22], "escopeta": [.4, .7, .14], "morteiro": [.3, .5, .12], "rifle": [.2, 0.0, .05], "casco_tanque": [.4, .3, .1], "casco_esfera": [.3, .1, .07], "laser": [.8, .4, .22], "chamas": [.25, .1, .12]}.get(ev[3], [])
 			if f.is_empty() or absi(ev[1] - b.x) > 45 * S.U or absi(ev[2] - b.y + b.alt / 2) > 55 * S.U: continue
 			for k in 3: melhor[k] = maxf(melhor[k], f[k])
 		if melhor[2] > 0: _vibrar(j, melhor[0], melhor[1], melhor[2])
@@ -1285,7 +1285,7 @@ func _painel_garagem(j: int) -> void:
 	if online and j != eu: _txt("MONTAGEM DO ROUND ANTERIOR", x + 151, 248, Color("8a8fa8"))
 	elif cursor[j] == 5: _txt("SÓ MUDA O VISUAL. NÃO CONTA COMO TROCA DE PEÇA", x + 151, 248, Color("c9d2d9"))
 	elif not (j == 1 and contra_robo):
-		_txt(Chassis.TABELA[atual].desc if cursor[j] == 4 else Armas.TABELA[atual].desc if atual != "" else ("BRAÇO LIVRE: INVESTIDA E COLETA" if cursor[j] < 2 else "SEM EQUIPAMENTO"), x + 151, 240 if cursor[j] == 4 else 248, Color("c9d2d9"))
+		_txt(Chassis.TABELA[atual].desc if cursor[j] == 4 else Armas.TABELA[atual].desc if atual != "" else ("SEM ARMA: ATIRA COM A RESERVA, " + Armas.nome(Armas.reserva(montagem[j][4])) if cursor[j] == 0 and Armas.reserva_ligada else "BRAÇO LIVRE: INVESTIDA E COLETA" if cursor[j] < 2 else "SEM EQUIPAMENTO"), x + 151, 240 if cursor[j] == 4 else 248, Color("c9d2d9"))
 		if cursor[j] == 4: _txt(Chassis.TABELA[atual].esp.nome + ": " + Chassis.TABELA[atual].esp.desc, x + 151, 251, Color("7dffd0"))
 	var k := 0
 	for b in [["PONTOS", Armas.soma(montagem[j], "custo"), Armas.ORCAMENTO], ["PESO", Armas.soma(montagem[j], "peso"), int(Chassis.TABELA[montagem[j][4]].peso)], ["RECARGA DE ENERGIA", 100 - Armas.soma(montagem[j], "carga"), 100], ["BLINDAGEM", Melhorias.mais(int(Chassis.TABELA[montagem[j][4]].vida), _melhorias(j), Melhorias.BLINDAGEM), 1800 if camp else 1450]]:

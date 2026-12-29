@@ -108,6 +108,8 @@ func atualizar(eventos: Array) -> void:
 				if ev[3] in ["rifle", "escopeta", "canhao"]:
 					for i in {"rifle": 3, "escopeta": 9, "canhao": 14}[ev[3]]:
 						_p(x, y, v.x * randf_range(1, 5) + randf_range(-.7, .7), v.y * randf_range(1, 5) + randf_range(-.7, .7), randi_range(4, 10), Color("ffe08a"), 3, 0)
+				if ev[3].begins_with("casco_"):
+					for i in 3: _p(x, y, v.x * randf_range(1, 4) + randf_range(-.7, .7), v.y * randf_range(1, 4) + randf_range(-.7, .7), randi_range(4, 8), Color("ffe08a"), 2, 0)
 				if ev[3] in ["escopeta", "canhao", "morteiro"] and Vector2(x - c.x / U, y - c.y / U).length() < 70:
 					empurrao -= v * (10 if ev[3] == "canhao" else 5)
 				if ev[3] == "laser":
@@ -448,7 +450,11 @@ func _tiro(p: Dictionary, q: Vector2, c: Vector2) -> void:
 			draw_circle(q.round(), s, Color("d9482b").lerp(Color("4a3a40"), maxf(0, k - .6) * 2) * Color(1, 1, 1, .85 - k * .5))
 			if k < .8: draw_circle(q.round(), s * .65, Color("ff9a3c", 1 - k * .6))
 			if k < .5: draw_circle(q.round(), s * .35, Color("fff2b0"))
-		"rifle", "escopeta", "pistola":
+		"casco_tanque", "casco_esfera":
+			var r := 4.0 if p.id == "casco_tanque" else 3.0
+			draw_circle(q.round(), r, Color("ff9a3c"))
+			draw_circle(q.round(), r * .55, Color("fff2b0"))
+		"rifle", "escopeta", "pistola", "casco_padrao", "casco_aranha", "casco_aereo":
 			var v := Vector2(p.vx, p.vy) / U
 			draw_line(q - v * .9, q, Color("ff9a3c"), 2)
 			draw_line(q - v * .4, q, Color("fff2b0"), 2)
@@ -522,7 +528,11 @@ func _armas(m: Dictionary) -> void:
 		elif a.mun >= 0:
 			txt += " %d" % a.mun
 			if a.mun == 0: cor = Color("e0503c")
+		var reserva := Armas.reserva_de(m) if s == 0 else ""
+		if reserva != "":
+			txt = Armas.nome(reserva)
+			cor = Color("ffb04a")
 		Letras.escrever(self, txt, Vector2(x, oy + 162), cor)
 		if mouse and (s == 0 or s == mouse_arma): Letras.escrever(self, "CLIQUE ESQ." if s == 0 else "CLIQUE DIR.", Vector2(x, oy + 150), Color("ffef9a"))
-		if a.id != "" and m.rec[s] > 0:
-			_barra(Vector2(x, oy + 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, int(Armas.TABELA[a.id].recarga)), Color("ffd24a"))
+		if (a.id != "" or reserva != "") and m.rec[s] > 0:
+			_barra(Vector2(x, oy + 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, int(Armas.TABELA[reserva if reserva != "" else a.id].recarga)), Color("ffd24a"))

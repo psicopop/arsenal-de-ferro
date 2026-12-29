@@ -42,10 +42,31 @@ const TABELA := {
 	# habilidade da Aranha
 	"teia": {"nome": "TEIA", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
 		"dano": 10, "recarga": 0, "preparo": 0, "vel": 2200, "municao": -1, "vida": 34, "raio": 0, "recuo": 0, "desc": ""},
+	# armas de reserva: uma por chassi, fracas e sem fim. Quanto mais lento o robo, mais forte
+	"casco_tanque": {"nome": "CANHÃO CURTO", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
+		"dano": 60, "recarga": 40, "preparo": 0, "vel": 1900, "municao": -1, "vida": 48, "raio": 0, "recuo": 200, "desc": ""},
+	"casco_esfera": {"nome": "TIRO PESADO", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
+		"dano": 30, "recarga": 24, "preparo": 0, "vel": 1900, "municao": -1, "vida": 46, "raio": 0, "recuo": 80, "desc": ""},
+	"casco_padrao": {"nome": "METRALHA", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
+		"dano": 14, "recarga": 12, "preparo": 0, "vel": 2048, "municao": -1, "vida": 44, "raio": 0, "recuo": 30, "desc": ""},
+	"casco_aranha": {"nome": "AGULHAS", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
+		"dano": 9, "recarga": 9, "preparo": 0, "vel": 2048, "municao": -1, "vida": 42, "raio": 0, "recuo": 15, "desc": ""},
+	"casco_aereo": {"nome": "FAGULHA", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
+		"dano": 8, "recarga": 10, "preparo": 0, "vel": 2048, "municao": -1, "vida": 40, "raio": 0, "recuo": 10, "desc": ""},
 	# arma do piloto a pe; slot -1 nao aparece na garagem
 	"pistola": {"nome": "PISTOLA", "slot": -1, "estilo": "", "custo": 0, "peso": 0, "carga": 0,
 		"dano": 12, "recarga": 14, "preparo": 0, "vel": 1800, "municao": -1, "vida": 45, "raio": 0, "recuo": 0, "desc": ""},
 }
+
+## Chave geral da arma de reserva: com false, a luta volta a ser exatamente a de antes.
+static var reserva_ligada := true
+
+static func reserva(ch: String) -> String:
+	return "casco_" + ch if reserva_ligada else ""
+
+## A reserva que o botao do braco direito dispara agora; "" = a arma do braco ainda serve
+static func reserva_de(m: Dictionary) -> String:
+	return reserva(m.ch) if m.armas[0].id == "" or m.armas[0].mun == 0 else ""
 
 static func opcoes(slot: int) -> Array:
 	if slot == 4: return Chassis.TABELA.keys()
