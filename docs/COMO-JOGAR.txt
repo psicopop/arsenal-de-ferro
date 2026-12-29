@@ -10,7 +10,9 @@ projeto: clique em "Mais informações" e depois em "Executar assim mesmo".
 MODOS
 1 jogador contra o robô (tela inteira), ou 2 jogadores no mesmo computador (tela
 dividida).
-Ainda não dá para jogar pela internet.
+Nesta versão para Windows ainda não dá para jogar pela internet.
+CAMPEONATO: monte seu robô, compre melhorias e vença 3 rivais. O progresso fica
+salvo. Entre as lutas, TROCAR ROBÔ muda o chassi e as armas sem perder nada.
 Primeira vez? Escolha TREINO no menu: são 12 passos curtos, com um alvo parado.
 Em TESTAR ARMAS E ROBÔS você monta o que quiser e pratica à vontade.
 
@@ -42,6 +44,9 @@ DICAS
 - Fora do robô, um único tiro mata. Corra para um robô vazio: eles mudam de tipo
   e de lugar a cada round.
 - Espada e soco não avançam mais: chegue perto primeiro. Cada golpe afasta os dois.
+- Acabou a bala do braço direito, ou perdeu o braço? O mesmo botão dispara a arma
+  do próprio robô, mais fraca, mas que nunca acaba.
+- Acabou a bala do braço esquerdo? O botão dele dá soco até você pegar munição.
 - Se perder um braço, fique em cima de uma arma caída e segure para baixo.
 
 PERIGOS DAS FASES

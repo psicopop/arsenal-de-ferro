@@ -15,7 +15,7 @@ Duelo de robôs em 2D, no estilo dos jogos de Super Nintendo, em que você monta
 
 O Windows pode avisar que não conhece o programa, porque o jogo ainda não tem assinatura digital. Para continuar, clique em **Mais informações** e depois em **Executar assim mesmo**.
 
-Dá para jogar sozinho contra o robô ou em dois no mesmo computador. Na versão do navegador também dá para lutar **pela internet**: em "Jogar online", crie uma sala e mande o link a um amigo, ou procure um adversário. A conexão costuma ser direta entre os dois computadores, então um recebe o endereço de internet (IP) do outro.
+Dá para jogar sozinho, contra o robô ou no **campeonato**, ou em dois no mesmo computador. Na versão do navegador também dá para lutar **pela internet**: em "Jogar online", crie uma sala e mande o link a um amigo, ou procure um adversário. A conexão costuma ser direta entre os dois computadores, então um recebe o endereço de internet (IP) do outro.
 
 | | Jogador 1 | Jogador 2 |
 |---|---|---|
@@ -33,6 +33,7 @@ Controles de videogame também funcionam, e tudo pode ser trocado no menu **Cont
 ## O que tem
 
 - 5 robôs, cada um com uma habilidade: padrão (arrancada), tanque (fincar no chão), aranha (teia), esfera (pulso) e aéreo (rasante)
+- Campeonato de um jogador: vença 3 rivais, ganhe dinheiro e melhore seu robô
 - 11 armas, 4 fases, 10 músicas de luta e 3 níveis de robô adversário
 - Fase, música e robôs vazios sorteados a cada round
 - Braços que caem, paredes que quebram e piloto que sai de um robô e entra em outro
