@@ -159,6 +159,7 @@ func _roteiro() -> void:
 	await espera(30)
 	ok(js[0].estado == 2 and js[1].estado == 2 and js[0].sim.e.mechas[1].ch == "esfera", "a contagem comeca nos dois")
 	ok(js[0].fase_atual == 1 and js[1].fase_atual == 1, "mesma fase nos dois")
+	ok(js[0].sim.e.perigos and js[1].sim.e.perigos, "perigos iguais nos dois")
 	for j in js: j.sim.e.tick = 6600
 	await espera(200)
 	ok(js[0].estado == 3 and js[1].estado == 3, "luta comeca")

@@ -5,6 +5,7 @@ Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat
 - `sim/armas.gd`: custo, peso, dano e recarga de cada arma. Comece por aqui para balancear.
 - `sim/chassis.gd`: vida, peso máximo e movimento de cada tipo de robô.
 - `sim/fases.gd`: desenho das arenas. Para criar uma fase, copie um item da lista.
+- `sim/perigos.gd`: perigo de cada fase (tempo, dano e tamanho). O lugar fica em `sim/fases.gd`. `testes/perigos.gd` tira fotos deles.
 - `sim/simulacao.gd`: regras da luta.
 - `sim/robo.gd`: adversário e seus três níveis (`NIVEIS`). `sim/rotas.gd`: caminhos que cada chassi consegue fazer.
 - `sim/treino.gd`: passos, textos e arena do treino. `testes/treino.gd` joga o treino inteiro.

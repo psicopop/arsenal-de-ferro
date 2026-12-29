@@ -2,9 +2,9 @@ class_name Robo extends RefCounted
 ## Adversario. So le o estado e devolve os mesmos botoes de um jogador.
 ## atraso = ticks ate perceber o que o rival fez; gatilho = chance de atirar a cada tick
 const NIVEIS := [
-	{"nome": "RECRUTA", "desc": "LENTO PARA REAGIR, ATIRA POUCO", "atraso": 30, "gatilho": .05, "folga": 1.5, "esquiva": .0, "escudo": .25, "especial": .008, "corte": .04, "esperto": false},
-	{"nome": "VETERANO", "desc": "EQUILIBRADO", "atraso": 14, "gatilho": .3, "folga": 1.0, "esquiva": .25, "escudo": .7, "especial": .03, "corte": .15, "esperto": true},
-	{"nome": "ÁS", "desc": "REAGE RÁPIDO E MONTA CONTRA VOCÊ", "atraso": 5, "gatilho": .95, "folga": .8, "esquiva": .65, "escudo": 1.0, "especial": .12, "corte": .5, "esperto": true},
+	{"nome": "RECRUTA", "preve": 0, "desc": "LENTO PARA REAGIR, ATIRA POUCO", "atraso": 30, "gatilho": .05, "folga": 1.5, "esquiva": .0, "escudo": .25, "especial": .008, "corte": .04, "esperto": false},
+	{"nome": "VETERANO", "preve": 40, "desc": "EQUILIBRADO", "atraso": 14, "gatilho": .3, "folga": 1.0, "esquiva": .25, "escudo": .7, "especial": .03, "corte": .15, "esperto": true},
+	{"nome": "ÁS", "preve": 60, "desc": "REAGE RÁPIDO E MONTA CONTRA VOCÊ", "atraso": 5, "gatilho": .95, "folga": .8, "esquiva": .65, "escudo": 1.0, "especial": .12, "corte": .5, "esperto": true},
 ]
 const U := Simulacao.U
 const T := Simulacao.T
@@ -119,6 +119,9 @@ func pensar(sim: Simulacao, eu: int) -> int:
 		_soltar -= 1
 		dir = Vector2i(_soltar_lado, -1 if _soltar > 12 else 0)
 
+	var foge := _fugir(sim, m)
+	if foge >= 0: return foge
+	if dir.x != 0 and _soltar <= 0 and _espera(sim, m, dir.x): dir.x = 0
 	if _atravessa and dir.y > 0 and _soltar <= 0 and m.prep == 0 and sim.pode_descer(m): return _atravessar(m)
 	# a Aranha so agarra a parede se empurrar contra ela
 	if m.ch == "aranha" and _reto and dir.y < 0 and _soltar <= 0 and m.agarra == 0:
@@ -327,6 +330,30 @@ func _destravar(b: Dictionary, dir: Vector2i) -> void:
 		_soltar_lado = [-1, 1][rng.randi_range(0, 1)]
 		_rota_t = 0
 	_preso_em = p
+
+## Sai de cima do perigo da fase. -1 = nao ha do que fugir.
+func _fugir(sim: Simulacao, m: Dictionary) -> int:
+	if not sim.e.perigos: return -1
+	var p := Perigos.perto(sim.e.fase, sim.e.tick, m, nivel.preve, 4 * U)
+	if p.is_empty(): return -1
+	var sobe := _subir(m, Vector2i(0, -1)) if m.ch in ["aereo", "aranha"] else (0 if m.chao and m.ant & Simulacao.PULO else Simulacao.PULO)
+	match p[0]:
+		"trem":
+			# desce pela plataforma ou pula por cima; no ar, segue subindo
+			if m.passa > 0: return 0
+			if sim.pode_descer(m): return _atravessar(m)
+			return sobe
+		"choque": return sobe if p[1] == Perigos.ATIVO or p[7] > Perigos.TIPOS.choque.aviso - 15 else -1
+	return Simulacao.DIR if m.x >= (p[2] + p[4]) / 2 else Simulacao.ESQ
+
+## Jato de fogo aceso logo a frente: espera apagar
+func _espera(sim: Simulacao, m: Dictionary, lado: int) -> bool:
+	if not sim.e.perigos or nivel.preve == 0: return false
+	for p in Perigos.lista(sim.e.fase, sim.e.tick):
+		if p[0] != "fogo" or p[1] == Perigos.QUIETO or m.y <= p[3] or m.y - m.alt >= p[5]: continue
+		var falta: int = p[2] - m.x - m.ml if lado > 0 else m.x - m.ml - p[4]
+		if falta >= 0 and falta < 16 * U: return true
+	return false
 
 ## 0 = caminho de tiro livre, 1 = parede, 2 = so caixote
 func _barreira(sim: Simulacao, x0: int, y0: int, x1: int, y1: int) -> int:

@@ -44,6 +44,13 @@ DICAS
 - Espada e soco não avançam mais: chegue perto primeiro. Cada golpe afasta os dois.
 - Se perder um braço, fique em cima de uma arma caída e segure para baixo.
 
+PERIGOS DAS FASES
+Sempre há um aviso antes, com luz e som. Desligue em OPÇÕES, se preferir.
+- REFINARIA: jatos de fogo sobem do chão.
+- CIDADE NEON: o piso do fundo do poço dá choque. Pule!
+- VIADUTO: um trem passa no andar do meio e joga longe quem estiver no trilho.
+- POSTO AVANÇADO: sem perigos.
+
 CONTE O QUE ACHOU
 https://github.com/psicopop/arsenal-de-ferro/issues/new/choose
 Ou mande uma mensagem para quem te enviou o jogo.

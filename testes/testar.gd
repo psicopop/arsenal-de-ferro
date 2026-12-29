@@ -51,6 +51,7 @@ func _init() -> void:
 				for i in 40: s.passo(Simulacao.ESPECIAL if arma == "teia" else Simulacao.TIRO[sl], 0)
 				if ele.vida == cheia: errou.append([ch, d])
 		ok(errou.is_empty(), "colado, acerta com %s %s" % [arma, errou])
+	_perigos(a)
 	# escudo reduz
 	var sem := 1200 - int(s.e.mechas[1].vida)
 	s = Simulacao.new(a, ["rifle", "escudo", "", ""], 1)
@@ -445,6 +446,71 @@ func _mira_livre(a: Array) -> void:
 	s.passo(S.SAIR, 0)
 	s.passo(S.MIRAR | 64 << S.MIRA_BIT, 0)
 	ok(s.e.pilotos[0].mira == 64 and s.e.pilotos[0].face == -1, "piloto tambem mira com o mouse")
+
+## Perigos das fases: aviso antes, dano com limite, piloto nunca morre, os dois lados iguais
+func _perigos(a: Array) -> void:
+	ok(Perigos.lista(0, 500).is_empty(), "posto avancado nao tem perigo")
+	for f in range(1, Fases.TABELA.size()):
+		var nome: String = Fases.TABELA[f].nome
+		var tipo: String = Fases.TABELA[f].perigo.tipo
+		var d: Dictionary = Perigos.TIPOS[tipo]
+		var antes := {}
+		var avisa := true
+		var igual := true
+		for t in d.ciclo * 2:
+			var ps := Perigos.lista(f, t)
+			for k in ps.size():
+				if ps[k][1] == Perigos.ATIVO and antes.get(k, 2) == Perigos.QUIETO: avisa = false
+				antes[k] = ps[k][1]
+			if tipo != "trem":
+				var soma := 0
+				for p in ps: soma += p[2] + p[4] - Perigos.LARG * Perigos.T
+				igual = igual and soma == 0
+		ok(avisa and d.aviso >= 45, "%s avisa antes" % nome)
+		ok(igual, "%s igual dos dois lados" % nome)
+		var ps := Perigos.lista(f, 0)
+		for p in ps:
+			for ch in ["padrao", "tanque", "aranha", "esfera", "aereo", "piloto", "vazio", "desligado"]:
+				var s := Simulacao.new(["rifle", "escudo", "", "", ch if Chassis.TABELA.has(ch) else "padrao"], a, 1, f, ch != "desligado")
+				var b: Dictionary = s.e.mechas[0]
+				b.x = (p[2] + p[4]) / 2
+				b.y = p[5]
+				if ch in ["piloto", "vazio"]: s._ejetar(0, 0)
+				if ch == "vazio":
+					s.e.pilotos[0].x = 7 * Simulacao.T
+					s.e.pilotos[0].y = Fases.TABELA[f].chao * Simulacao.T
+				if ch == "piloto":
+					s.e.mechas[0].x = 5 * Simulacao.T
+					b = s.e.pilotos[0]
+					b.y = p[5]
+				var vida: int = b.vida
+				var moveu := false
+				for i in d.ciclo:
+					var x0: int = b.x
+					s.passo(0, 0)
+					moveu = moveu or absi(b.x - x0) > 600
+				if ch in ["piloto", "vazio", "desligado"]: ok(b.vida == vida, "%s: %s nao perde vida" % [nome, ch])
+				else: ok(b.vida < vida and vida - b.vida <= 260, "%s: %s perde %d" % [nome, ch, vida - b.vida])
+				if tipo == "trem" and ch != "desligado": ok(moveu, "trem arremessa %s" % ch)
+	# o robo esperto sai de cima; o recruta apanha mais
+	for f in range(1, Fases.TABELA.size()):
+		var perdas := []
+		for n in 3:
+			var perdeu := 0
+			for p in Perigos.lista(f, 0):
+				for ch in Chassis.TABELA:
+					var s := Simulacao.new(["", "espada", "", "", ch], a, 1, f)
+					var bot := Robo.new(3, n)
+					var m: Dictionary = s.e.mechas[0]
+					m.x = (p[2] + p[4]) / 2
+					m.y = p[5]
+					s.e.mechas[1].x = m.x + 40 * 256
+					s.e.mechas[1].y = m.y
+					for i in Perigos.TIPOS[p[0]].ciclo:
+						s.passo(bot.pensar(s, 0), 0)
+						perdeu += int(s.eventos.any(func(ev): return ev[0] == "acerto" and absi(ev[1] - m.x) < 256 and ev[3] in [14, 16, 150]))
+			perdas.append(perdeu)
+		print("  robo no perigo de %s, acertos por nivel: %s" % [Fases.TABELA[f].nome, perdas])
 
 func _vazios(a: Array) -> void:
 	for f in Fases.TABELA.size():

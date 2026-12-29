@@ -154,6 +154,9 @@ func atualizar(eventos: Array) -> void:
 			"pouso":
 				tremor = maxf(tremor, ev[3] / 700.0)
 				for i in 8: _p(x + randf_range(-12, 12), y, randf_range(-1.5, 1.5), randf_range(-.7, 0), randi_range(12, 24), Color("8f8a94"), 3, 0)
+			"perigo_fogo":
+				for i in 6: _p(x + randf_range(-12, 12), y - randf_range(10, 70), randf_range(-.8, .8), randf_range(-2.5, -1), randi_range(14, 28), [Color("ffe08a"), Color("ff8a3c")].pick_random(), 3, -.02)
+			"perigo_trem": tremor = maxf(tremor, 3)
 			"entrou", "saiu", "pegou":
 				for i in 12: _p(x, y - 10, randf_range(-1, 1), randf_range(-2, 0), 25, Color("7dffd0"), 2, 0)
 	for m in sim.e.mechas:
@@ -185,6 +188,7 @@ func _draw() -> void:
 	var solo := maxf(0, SUBSOLO * 16 - c.y)
 	if solo < tela.y: draw_rect(Rect2(0, solo, 640, tela.y - solo), Color(.02, .02, .05, .6))
 	_blocos(c)
+	if sim.e.perigos: _perigos(c, false)
 	for it in sim.e.itens:
 		var p := (Vector2(it.x, it.y) / U - c).round()
 		if it.id == "": continue
@@ -215,6 +219,7 @@ func _draw() -> void:
 		# acima da ponta da espada erguida
 		Letras.escrever(self, nomes[i], (Vector2(b.x, b.y - b.alt) / U - c).round() + Vector2(0, -16 if sim.a_pe(i) else -31), cor_nome[i], 1, 1)
 	for p in sim.e.tiros: _tiro(p, Vector2(p.x, p.y) / U - c, c)
+	if sim.e.perigos: _perigos(c, true)
 	for p in part:
 		var k: float = float(p[4]) / p[5]
 		var s: float = maxf(1, p[7] * (k if p[7] < 12 else 2 - k))
@@ -239,6 +244,134 @@ func _draw() -> void:
 		for k in 5:
 			draw_rect(Rect2(k * 3, k * 3, 640 - k * 6, tela.y - 1 - k * 6), Color(.95, .12, .1, dor * (.6 - k * .11)), false, 3)
 	_painel(c)
+
+## Perigos da fase. Atras dos robos fica o que e fixo (bicos, trilho, placas); na frente, o que machuca.
+func _perigos(c: Vector2, frente: bool) -> void:
+	for p in Perigos.lista(sim.e.fase, sim.e.tick):
+		var a := (Vector2(p[2], p[3]) / U - c).round()
+		var b := (Vector2(p[4], p[5]) / U - c).round()
+		if p[0] != "trem" and (b.x < -20 or a.x > 660): continue
+		if b.y < -20 or a.y > tela.y + 20: continue
+		var pisca: bool = p[1] == Perigos.AVISO and p[7] / 8 % 2 == 0
+		match p[0]:
+			"fogo": _fogo(a, b, p[1], p[7], pisca, frente)
+			"choque": _choque(a, b, p[1], pisca, frente)
+			"trem": _trem(a, b, c, p, pisca, frente)
+
+func _placa(x: float, y: float, acesa: bool) -> void:
+	draw_colored_polygon(PackedVector2Array([Vector2(x, y - 9), Vector2(x + 9, y + 7), Vector2(x - 9, y + 7)]), Color("14141f"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x, y - 6), Vector2(x + 7, y + 6), Vector2(x - 7, y + 6)]), Color("ffd24a") if acesa else Color("6a5a2c"))
+	draw_rect(Rect2(x - 1, y - 2, 2, 4), Color("14141f"))
+	draw_rect(Rect2(x - 1, y + 3, 2, 2), Color("14141f"))
+
+func _fogo(a: Vector2, b: Vector2, m: int, ha: int, pisca: bool, frente: bool) -> void:
+	var meio := (a.x + b.x) / 2
+	if not frente:
+		# bico no chao, sempre visivel
+		draw_rect(Rect2(a.x, b.y - 5, b.x - a.x, 5), Color("14141f"))
+		draw_rect(Rect2(a.x + 2, b.y - 4, b.x - a.x - 4, 2), Color("ff6a4a") if pisca or m == Perigos.ATIVO else Color("7a4a34"))
+		for k in 4: draw_rect(Rect2(a.x + 4 + k * 7, b.y - 2, 4, 2), Color("33374a"))
+		if pisca: _placa(meio, b.y - 60, true)
+		return
+	if m == Perigos.QUIETO: return
+	var alto := b.y - a.y
+	if m == Perigos.AVISO: alto = 5 + ha * .12
+	elif ha < 8: alto *= (ha + 1) / 8.0
+	elif ha > 70: alto *= (80 - ha) / 10.0
+	var larg := (b.x - a.x) / 2 if m == Perigos.ATIVO else 5.0
+	# os dois lados balancam juntos: a chama nunca cruza com ela mesma
+	var solta := minf(1, alto / 40)
+	for camada in [[1.0, 1.0, Color("d9482b", .8)], [.7, .84, Color("ff9a3c", .9)], [.36, .62, Color("fff2b0")]]:
+		var pts := PackedVector2Array([Vector2(meio - larg * camada[0], b.y - 4)])
+		for k in range(1, 7):
+			var y: float = k / 7.0
+			pts.append(Vector2(meio - larg * camada[0] * (1 - y * .45) + sin(t * .7 + k * 1.9) * 2.5 * solta, b.y - 4 - alto * camada[1] * y))
+		pts.append(Vector2(meio + sin(t * .5) * 4 * solta, b.y - 4 - alto * camada[1]))
+		for k in range(6, 0, -1):
+			var y: float = k / 7.0
+			pts.append(Vector2(meio + larg * camada[0] * (1 - y * .45) + sin(t * .7 + k * 1.9) * 2.5 * solta, b.y - 4 - alto * camada[1] * y))
+		pts.append(Vector2(meio + larg * camada[0], b.y - 4))
+		if alto > 3: draw_colored_polygon(pts, camada[2])
+
+func _choque(a: Vector2, b: Vector2, m: int, pisca: bool, frente: bool) -> void:
+	var de := maxf(a.x, -20)
+	var ate := minf(b.x, 660)
+	if not frente:
+		var cor := Color("8be9ff") if m == Perigos.ATIVO else (Color("ffd24a") if pisca else Color("4f7fa6"))
+		draw_rect(Rect2(de, b.y, ate - de, 4), Color("14141f"))
+		var x := a.x
+		while x < b.x:
+			if x > -20 and x < 660: draw_rect(Rect2(x + 2, b.y + 1, 12, 2), cor)
+			x += 16
+		if pisca:
+			x = a.x + 56
+			while x < b.x:
+				if x > -20 and x < 660: _placa(x, b.y - 24, true)
+				x += 112
+		return
+	if m != Perigos.ATIVO: return
+	draw_rect(Rect2(de, b.y - 10, ate - de, 10), Color("8be9ff", .16 + .08 * sin(t * .9)))
+	for cam_ in 2:
+		var pts := PackedVector2Array()
+		var x := a.x + floorf((de - a.x) / 8) * 8
+		while x <= ate:
+			# o risco muda de forma a cada 3 quadros
+			var r := float(hash(Vector3i(int(x - a.x), t / 3, cam_)) % 100) * .15
+			if hash(Vector2i(int(x - a.x), t / 3)) % 9 == 0: r += 12
+			pts.append(Vector2(x, b.y - 1 - r))
+			x += 8
+		if pts.size() > 1: draw_polyline(pts, Color("e8fbff") if cam_ else Color("5ab8ff"), 1 if cam_ else 2)
+
+func _trem(a: Vector2, b: Vector2, c: Vector2, p: Array, pisca: bool, frente: bool) -> void:
+	if not frente:
+		# trilho: aparece tambem nos vaos, para dar para ver por onde o trem passa
+		draw_rect(Rect2(0, b.y - 3, 640, 3), Color("14141f"))
+		draw_rect(Rect2(0, b.y - 3, 640, 1), Color("ff6a4a") if pisca else Color("98a3b6"))
+		var x := -fposmod(c.x, 32)
+		while x < 640:
+			draw_rect(Rect2(x, b.y - 2, 3, 2), Color("ff6a4a") if pisca else Color("5b6172"))
+			x += 32
+		return
+	if p[1] == Perigos.AVISO:
+		# setas correndo no sentido do trem, na borda por onde ele vem
+		var l: int = p[6]
+		for k in 3:
+			if (p[7] / 6 - k) % 4 != 0 and not pisca: continue
+			var o := Vector2(16 + k * 14 if l > 0 else 624 - k * 14, b.y - 24)
+			draw_colored_polygon(PackedVector2Array([o + Vector2(l * 9, 0), o + Vector2(-l * 3, -9), o + Vector2(-l * 3, 9)]), Color("ff6a4a"))
+		if pisca: Letras.escrever(self, "TREM!", Vector2(72 if l > 0 else 568, b.y - 28), Color("ffd24a"), 1, 1)
+		return
+	if p[1] != Perigos.ATIVO or b.x < -40 or a.x > 680: return
+	var l: int = p[6]
+	var comp := b.x - a.x
+	var vag := comp / 3
+	for k in 3:
+		var x := a.x + k * vag
+		var ponta: bool = k == (2 if l > 0 else 0)
+		var corpo := PackedVector2Array([Vector2(x + 1, a.y + 4), Vector2(x + vag - 1, a.y + 4), Vector2(x + vag - 1, b.y - 5), Vector2(x + 1, b.y - 5)])
+		if ponta:
+			if l > 0: corpo = PackedVector2Array([Vector2(x + 1, a.y + 4), Vector2(x + vag - 26, a.y + 4), Vector2(x + vag - 6, a.y + 20), Vector2(x + vag, b.y - 12), Vector2(x + vag - 4, b.y - 5), Vector2(x + 1, b.y - 5)])
+			else: corpo = PackedVector2Array([Vector2(x + 26, a.y + 4), Vector2(x + vag - 1, a.y + 4), Vector2(x + vag - 1, b.y - 5), Vector2(x + 4, b.y - 5), Vector2(x, b.y - 12), Vector2(x + 6, a.y + 20)])
+		draw_colored_polygon(corpo, Color("7c8aa5"))
+		var i := 28.0 if ponta and l < 0 else 4.0
+		var f := vag - (28.0 if ponta and l > 0 else 4.0)
+		draw_rect(Rect2(x + i, a.y + 4, f - i, 3), Color("c3cede"))
+		draw_rect(Rect2(x + 3, a.y + 27, vag - 8, 4), Color("d8433a"))
+		draw_rect(Rect2(x + 3, a.y + 31, vag - 8, 2), Color("8a2a2c"))
+		draw_rect(Rect2(x + 3, b.y - 11, vag - 8, 6), Color("475066"))
+		var w := x + i + 4
+		while w + 10 <= x + f:
+			draw_rect(Rect2(w, a.y + 11, 10, 10), Color("14141f"))
+			draw_rect(Rect2(w + 1, a.y + 12, 8, 8), Color("ffe08a"))
+			draw_rect(Rect2(w + 1, a.y + 17, 8, 3), Color("d99a4a"))
+			w += 15
+		corpo.append(corpo[0])
+		draw_polyline(corpo, Color("14141f"), 2)
+		for r in 4: draw_circle(Vector2(x + 12 + r * (vag - 24) / 3, b.y - 4), 4, Color("14141f"))
+	# farol
+	var nariz := Vector2(b.x - 3 if l > 0 else a.x + 3, b.y - 17)
+	draw_colored_polygon(PackedVector2Array([nariz, nariz + Vector2(l * 110, -16), nariz + Vector2(l * 110, 16)]), Color("fff2b0", .22))
+	draw_circle(nariz, 4, Color("fff2b0"))
 
 ## Teia enrolada no robo e garras do Tanque fincado
 func _estado(m: Dictionary, q: Vector2) -> void:

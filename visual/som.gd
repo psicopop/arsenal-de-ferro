@@ -26,6 +26,9 @@ const GRAVADOS := {
 	"bloco": [["impactMetal", 5, -10, .75]],
 	"entrou": [["doorClose", 1, 0, 1.0]],
 	"saiu": [["doorOpen", 1, 0, 1.0]],
+	"perigo_fogo": [["thrusterFire", 1, -9, .8]],
+	"perigo_choque": [["forceField", 5, -8, 1.6]],
+	"perigo_trem": [["lowFrequency_explosion", 2, -6, .8], ["thrusterFire", 1, -7, .5]],
 }
 ## Ganho que deixa todas as musicas no mesmo volume (testes/volume.gd mede)
 const MUSICAS := {"menu": ["ogg", -17.0], "posto": ["mp3", -7.5], "ind": ["ogg", -4.5], "city": ["mp3", -12.0], "city2": ["ogg", -15.0],
@@ -80,7 +83,7 @@ func _ready() -> void:
 			["pouso", .13, 100, 40, .5, .45], ["pulo", .15, 150, 380, .5, .25], ["soco", .16, 160, 420, .7, .4],
 			["braco", .55, 800, 50, .65, .7], ["bloco", .15, 200, 70, .9, .35], ["pegou", .2, 600, 1200, 0, .3],
 			["pistola", .07, 1100, 400, .3, .2], ["entrou", .3, 200, 800, .1, .35], ["saiu", .25, 700, 250, .3, .3],
-			["chamas", .24, 90, 55, .96, .3], ["vazio", .05, 300, 300, .1, .25], ["menu", .05, 700, 700, 0, .2], ["ok", .15, 600, 1000, 0, .25], ["bipe", .12, 500, 500, 0, .3]]:
+			["chamas", .24, 90, 55, .96, .3], ["vazio", .05, 300, 300, .1, .25], ["menu", .05, 700, 700, 0, .2], ["ok", .15, 600, 1000, 0, .25], ["bipe", .12, 500, 500, 0, .3], ["perigo_aviso", .16, 880, 660, 0, .22]]:
 		_sons[d[0]] = _criar(d[1], d[2], d[3], d[4], d[5])
 	for i in 20:
 		var p := AudioStreamPlayer.new()

@@ -36,7 +36,7 @@ var _sumiu := [0, 0]      # ha quantos ticks cada um esta fora de combate
 func _init(montagem: Array, so_livre := false) -> void:
 	livre = so_livre
 	_montagem = montagem.duplicate()
-	sim = S.new(_montagem, MONTAGEM, 7, FASE)
+	sim = S.new(_montagem, MONTAGEM, 7, FASE, false)
 	sim.e.tiles = S._arena(ARENA)
 	sim.e.mechas.resize(2)
 	_repor(0)

@@ -1,7 +1,7 @@
 class_name Opcoes extends RefCounted
 ## Preferencias do jogador, salvas em user://opcoes.cfg. Volumes de 0 a 10.
 static var arquivo := "user://opcoes.cfg"
-const PADRAO := {"musica": 6, "efeitos": 8, "vibracao": true, "tremor": true, "tela_cheia": false, "dificuldade": 1,
+const PADRAO := {"musica": 6, "efeitos": 8, "vibracao": true, "tremor": true, "tela_cheia": false, "perigos": true, "dificuldade": 1,
 	"nome1": "", "nome2": "", "cor1": 0, "cor2": 1, "treinou": false}
 const TETO := {"dificuldade": 2, "cor1": 3, "cor2": 3}
 const NOME_MAX := 10

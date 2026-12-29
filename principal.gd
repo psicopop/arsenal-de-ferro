@@ -646,7 +646,7 @@ func _mensagem(d: Dictionary) -> void:
 			else: _cair("O RIVAL MANDOU UMA MONTAGEM INVÁLIDA")
 		"inicio":
 			if eu == 1 and estado == GARAGEM and pronto[1] and _num(d, "r") == rodada and prontos.has(rodada):
-				_comecar_online(clampi(_num(d, "f"), 0, Fases.TABELA.size() - 1), _num(d, "s") & 0xffffff)
+				_comecar_online(clampi(_num(d, "f"), 0, Fases.TABELA.size() - 1), _num(d, "s") & 0xffffff, _num(d, "p") != 0)
 		"revanche":
 			revanche[1 - eu] = true
 			_ver_revanche()
@@ -733,11 +733,11 @@ func _controles(n: int) -> void:
 
 func _opcoes(n: int) -> void:
 	var chaves: Array = Opcoes.PADRAO.keys()
-	if n & S.CIMA: lin = posmod(lin - 1, 6)
-	if n & S.BAIXO: lin = posmod(lin + 1, 6)
+	if n & S.CIMA: lin = posmod(lin - 1, 7)
+	if n & S.BAIXO: lin = posmod(lin + 1, 7)
 	var d := int(n & S.DIR != 0) - int(n & S.ESQ != 0)
 	var ok := n & (S.PULO | S.TIRO[0])
-	if lin == 5:
+	if lin == 6:
 		if ok: _ir_menu()
 	elif d != 0 or (ok and not Opcoes.v[chaves[lin]] is int):
 		Opcoes.mudar(chaves[lin], d)
@@ -802,8 +802,8 @@ func _garagem(novo: Array) -> void:
 		if eu == 0 and pronto[0] and pronto[1]:
 			var f := _fase_da_vez()
 			var semente := randi() & 0xffffff
-			rede.enviar({"t": "inicio", "r": rodada, "f": f, "s": semente, "m": montagem[0]})
-			_comecar_online(f, semente)
+			rede.enviar({"t": "inicio", "r": rodada, "f": f, "s": semente, "p": int(Opcoes.v.perigos), "m": montagem[0]})
+			_comecar_online(f, semente, Opcoes.v.perigos)
 	elif pronto[0] and pronto[1]: _comecar()
 
 func _mudar_cor(j: int, d: int) -> void:
@@ -818,23 +818,32 @@ func _comecar() -> void:
 	if modo_treino == "livre":
 		_abrir_treino()
 		return
-	_abrir_luta(_fase_da_vez(), randi() & 0xffffff)
+	_abrir_luta(_fase_da_vez(), randi() & 0xffffff, Opcoes.v.perigos)
 
-func _comecar_online(f: int, semente: int) -> void:
+## Os perigos seguem a escolha de quem criou a sala
+func _comecar_online(f: int, semente: int, perigos: bool) -> void:
 	montagem[1 - eu] = prontos[rodada]
 	prontos.clear()
 	revanche = [false, false]
-	_abrir_luta(f, semente)
+	_abrir_luta(f, semente, perigos)
 	duelo = Duelo.new(sim, eu, rodada)
 
-func _abrir_luta(f: int, semente: int) -> void:
+func _abrir_luta(f: int, semente: int, perigos: bool) -> void:
 	fase_atual = f
 	musica_luta = _sortear("musica", Som.DE_LUTA)
-	sim = S.new(montagem[0], montagem[1], semente, fase_atual)
+	sim = S.new(montagem[0], montagem[1], semente, fase_atual, perigos)
 	_por_vistas()
 	estado = CONTAGEM
 	relogio = 180
 	som.tocar("bipe")
+
+## Os perigos soam o tempo todo: so conta o que acontece perto de quem joga aqui
+func _da_para_ouvir(ev: Array) -> bool:
+	if not ev[0].begins_with("perigo_"): return true
+	for v in _ativas():
+		var b := sim.corpo(v.eu)
+		if absi(ev[2] - b.y) < 170 * S.U and (ev[3] == "trem" or absi(ev[1] - b.x) < 340 * S.U): return true
+	return false
 
 func _por_vistas() -> void:
 	mouse_arma = 1
@@ -870,7 +879,7 @@ func _luta(c: Array, novo: Array) -> void:
 				if m.vida <= 0: sim.eventos.append(["explosao", m.x, m.y - 6 * S.U, 24])
 			estado = FIM_ROUND
 			relogio = 200
-		som.eventos(sim.eventos)
+		som.eventos(sim.eventos.filter(_da_para_ouvir))
 		_sentir(sim.eventos)
 		# na pausa de impacto so o tremor continua
 		for v in _ativas(): v.atualizar(sim.eventos)
@@ -943,8 +952,12 @@ func _desenhar_fase() -> void:
 	_txt("<", 100, 144, Color("ffef9a"), 3)
 	_txt(">", 540, 144, Color("ffef9a"), 3)
 	topo.draw_rect(Rect2(128, 248, 384, 42), Color(.03, .03, .08, .75))
-	_txt("ALEATÓRIA" if sorteio else Fases.TABELA[f].nome, 320, 253, Color.WHITE, 2)
-	_txt("UMA FASE DIFERENTE POR ROUND" if sorteio else Fases.TABELA[f].desc, 320, 274, Color("c9d2d9"))
+	_txt("ALEATÓRIA" if sorteio else Fases.TABELA[f].nome, 320, 251, Color.WHITE, 2)
+	_txt("UMA FASE DIFERENTE POR ROUND" if sorteio else Fases.TABELA[f].desc, 320, 269, Color("c9d2d9"))
+	var perigo := Perigos.nome(f)
+	if not Opcoes.v.perigos: _txt("PERIGOS DESLIGADOS NAS OPÇÕES", 320, 281, Color("8a8fa8"))
+	elif sorteio: _txt("ALGUMAS TÊM PERIGO PRÓPRIO", 320, 281, Color("ff9a4c"))
+	else: _txt("PERIGO: " + perigo if perigo != "" else "SEM PERIGOS, SÓ O DUELO", 320, 281, Color("ff9a4c") if perigo != "" else Color("7dffd0"))
 	for k in Fases.TABELA.size() + 1: topo.draw_rect(Rect2(296 + k * 10, 296, 6, 4), Color("ffd24a") if k == fase else Color("474d5c"))
 	if contra_robo:
 		var d: Dictionary = Robo.NIVEIS[Opcoes.v.dificuldade]
@@ -955,13 +968,13 @@ func _desenhar_fase() -> void:
 func _desenhar_opcoes() -> void:
 	_fundo("city2", .6)
 	_txt("OPÇÕES", 320, 40, Color("ffd24a"), 3)
-	var nomes := ["MÚSICA", "EFEITOS", "VIBRAÇÃO DO CONTROLE", "TREMOR DA TELA", "TELA CHEIA", "VOLTAR"]
+	var nomes := ["MÚSICA", "EFEITOS", "VIBRAÇÃO DO CONTROLE", "TREMOR DA TELA", "TELA CHEIA", "PERIGOS DAS FASES", "VOLTAR"]
 	var chaves: Array = Opcoes.PADRAO.keys()
-	for i in 6:
+	for i in 7:
 		var y := 110 + i * 28
 		var sel := i == lin
 		if sel: topo.draw_rect(Rect2(130, y - 8, 380, 23), Color(1, .82, .29, .14))
-		if i == 5:
+		if i == 6:
 			_txt(nomes[i], 320, y, Color("ffef9a") if sel else Color("c9d2d9"))
 			continue
 		_txt(nomes[i], 146, y, Color.WHITE if sel else Color("c9d2d9"), 1, 0)

@@ -42,19 +42,21 @@ const QUARTO := [0, 13, 25, 38, 50, 62, 74, 86, 98, 109, 121, 132, 142, 152, 162
 var e: Dictionary = {}
 var eventos: Array = []   # so para som e efeitos; nao faz parte do estado
 
-func _init(montagem1: Array, montagem2: Array, semente := 1, fase := 0) -> void:
+func _init(montagem1: Array, montagem2: Array, semente := 1, fase := 0, perigos := true) -> void:
 	var f: Dictionary = Fases.TABELA[fase]
 	var chao: int = f.chao * T
 	var tiles := _arena(f)
 	var vida_t := PackedInt32Array()
 	vida_t.resize(LARG * ALT)
 	vida_t.fill(VIDA_BLOCO)
-	e = {"tick": 0, "rng": semente, "pausa": 0, "guardado": [0, 0], "fase": fase, "tiles": tiles, "vida_t": vida_t, "mechas": [
+	e = {"tick": 0, "rng": semente, "pausa": 0, "guardado": [0, 0], "fase": fase, "perigos": perigos, "tiles": tiles, "vida_t": vida_t, "mechas": [
 			_mecha(montagem1, 7 * T, chao, 1, 0), _mecha(montagem2, (LARG - 7) * T, chao, -1, 1)],
 		"pilotos": [_piloto(0), _piloto(1)],
 		"tiros": [], "itens": [], "caixa": 600, "zona_e": 0, "zona_d": LARG * T}
 	# dois robos vazios, de tipos diferentes, num piso sorteado: a mesma distancia para os dois
 	var pisos := pisos_livres(tiles, f.chao)
+	# ninguem espera em cima do trilho
+	if perigos and f.has("perigo") and f.perigo.tipo == "trem": pisos = pisos.filter(func(p): return p[2] != f.perigo.onde[0][1])
 	var piso: Array = pisos[_sorteio(pisos.size())]
 	var vx: int = piso[0] + _sorteio(piso[1] - piso[0] + 1)
 	var tipos: Array = Chassis.TABELA.keys()
@@ -155,12 +157,12 @@ static func _mecha(montagem: Array, x: int, y: int, face: int, piloto: int) -> D
 		"soco": 0, "atordoado": 0, "piscar": 0, "jato": false, "troca": 0, "bateu": 0,
 		"agarra": 0, "solto": 0, "voo": false, "bola": false, "toque": 0,
 		"fogo": 0, "feixe": 0, "feixe_slot": 0, "fx": 0, "fy": 0, "guincho": 0, "gx": 0, "gy": 0, "passa": -9,
-		"esp": 0, "esp_t": 0, "esp_x": 0, "esp_y": 0, "lento": 0}
+		"esp": 0, "esp_t": 0, "esp_x": 0, "esp_y": 0, "lento": 0, "queima": 0}
 
 func _piloto(j: int) -> Dictionary:
 	return {"x": 0, "y": 0, "vx": 0, "vy": 0, "ml": 5 * U, "alt": 15 * U, "face": 1, "mira": 0,
 		"chao": false, "vida": VIDA_PILOTO, "energia": ENERGIA, "pane": false, "espera": 0, "ant": 0,
-		"rec": 0, "inv": 0, "piscar": 0, "jato": false, "bateu": 0, "dentro": j, "passa": -9}
+		"rec": 0, "inv": 0, "piscar": 0, "jato": false, "bateu": 0, "dentro": j, "passa": -9, "queima": 0}
 
 ## O que o jogador controla agora: o robo em que esta ou o piloto a pe
 func corpo(j: int) -> Dictionary:
@@ -268,6 +270,7 @@ func passo(c1: int, c2: int) -> void:
 		if a_pe(j): _andar_piloto(j, c[j])
 		else: _agir(j, c[j])
 	_mover_tiros()
+	if e.perigos: _perigos()
 	_mover_itens()
 	_zona()
 	_mortes()
@@ -1021,6 +1024,48 @@ func _ferir_braco(m: Dictionary, b: int, dano: int) -> void:
 		m.prep_slot = -1
 	_impacto(6)
 	eventos.append(["braco", m.x, m.y - m.alt + 11 * U, b])
+
+## Perigo da fase. Robo vazio nao perde vida; o piloto a pe e so arremessado: quem decide o round e o rival.
+func _perigos() -> void:
+	var corpos: Array = e.mechas.filter(func(m): return not m.morto)
+	for j in 2:
+		if a_pe(j) and e.pilotos[j].vida > 0: corpos.append(e.pilotos[j])
+	for b in corpos:
+		if b.queima > 0: b.queima -= 1
+	for p in Perigos.lista(e.fase, e.tick):
+		if p[1] == Perigos.QUIETO: continue
+		var d: Dictionary = Perigos.TIPOS[p[0]]
+		var meio: int = (p[2] + p[4]) / 2
+		if p[1] == Perigos.AVISO:
+			if p[7] % 20 == 0: eventos.append(["perigo_aviso", meio, p[5], p[0]])
+			continue
+		if p[7] % 20 == 0: eventos.append(["perigo_" + p[0], meio, p[5], p[0]])
+		if p[0] == "trem":
+			# abre caminho nos caixotes em cima do trilho
+			var frente: int = p[4] - 1 if p[6] > 0 else p[2]
+			for y in range(p[3], p[5], T): _ferir_bloco(frente, y + T / 2, 999)
+		for b in corpos:
+			if b.queima > 0 or esquivando(b) or not Perigos.toca(p, b): continue
+			b.queima = int(d.cada)
+			var piloto: bool = b.has("dentro")
+			var lado: int = p[6] if p[0] == "trem" else (1 if b.x >= meio else -1)
+			if not piloto and b.piloto >= 0:
+				# sentido igual ao do corpo: o escudo nao segura, e nos pes nao fere os bracos
+				_ferir(b, int(d.dano), b.x, b.y - 4 * U, b.face, "perigo")
+			if p[0] == "trem":
+				b.vx = lado * 2000
+				b.vy = -1500
+				b.passa = -9
+				if not piloto:
+					b.atordoado = maxi(b.atordoado, 14)
+					b.agarra = 0
+					b.guincho = 0
+					if b.ch == "tanque": b.esp_t = 0
+				_impacto(4)
+			elif piloto:
+				b.queima = 30
+				b.vx = lado * 900
+				b.vy = -1100
 
 func _mover_itens() -> void:
 	e.caixa -= 1
