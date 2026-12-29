@@ -11,6 +11,8 @@ MODOS
 1 jogador contra o robô (tela inteira), ou 2 jogadores no mesmo computador (tela
 dividida).
 Ainda não dá para jogar pela internet.
+Primeira vez? Escolha TREINO no menu: são 12 passos curtos, com um alvo parado.
+Em TESTAR ARMAS E ROBÔS você monta o que quiser e pratica à vontade.
 
 TECLAS                  JOGADOR 1      JOGADOR 2
 Mover e mirar           W A S D        Setas

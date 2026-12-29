@@ -59,8 +59,7 @@ func _initialize() -> void:
 
 func _roteiro() -> void:
 	await espera(5)
-	await toque(KEY_S)
-	await toque(KEY_S)
+	for k in 3: await toque(KEY_S)
 	await toque(KEY_ENTER)
 	ok(j.estado == 12 and j.lin == 0, "menu abre o como jogar")
 	await toque(KEY_D)
@@ -114,7 +113,7 @@ func _roteiro() -> void:
 	ok(Opcoes.v.musica == 0 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "volume zero silencia")
 	await toque(KEY_ESCAPE)
 	ok(j.som.tocando == "menu", "musica do menu")
-	for k in 4: await toque(KEY_W)
+	for k in 5: await toque(KEY_W)
 	await toque(KEY_SPACE)
 	await toque(KEY_UP)
 	ok(j.estado == 6 and Opcoes.v.dificuldade == 2, "escolhe a dificuldade do robo")

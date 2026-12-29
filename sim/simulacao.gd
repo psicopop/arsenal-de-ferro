@@ -709,7 +709,8 @@ func _especial(i: int, m: Dictionary, c: int) -> void:
 			eventos.append(["rasante", m.x, meio])
 		"aranha":
 			var vel := int(Armas.TABELA.teia.vel)
-			_tiro(i, "teia", m.x + v.x * 20, meio + v.y * 20, v.x * vel / U, v.y * vel / U)
+			var boca := _boca(i, m.x, meio, v, 20)
+			_tiro(i, "teia", boca.x, boca.y, v.x * vel / U, v.y * vel / U)
 			eventos.append(["tiro", m.x + v.x * 20, meio + v.y * 20, "teia", m.mira])
 		"esfera":
 			eventos.append(["pulso", m.x, meio])
@@ -759,14 +760,25 @@ func _tiro(i: int, id: String, x: int, y: int, vx: int, vy: int) -> Dictionary:
 	e.tiros.append(p)
 	return p
 
+## Onde o tiro nasce: na ponta do cano, ou antes, se o rival estiver colado entre o ombro e ela
+func _boca(i: int, x: int, y: int, v: Vector2i, cano: int) -> Vector2i:
+	var alvos := _alvos(i)
+	for d in range(0, cano, 4):
+		for a in alvos:
+			# 3 px de folga: de colado, o tiro reto nao passa raspando por cima da Aranha
+			if not _dentro(a, x + v.x * d, y + v.y * d, 3 * U): continue
+			return Vector2i(clampi(x + v.x * d, a.x - a.ml + 1, a.x + a.ml - 1), clampi(y + v.y * d, a.y - a.alt + 1, a.y - 1))
+	return Vector2i(x + v.x * cano, y + v.y * cano)
+
 func _disparar(i: int, s: int) -> void:
 	var m: Dictionary = corpo(i)
 	var id: String = m.armas[s].id
 	if id == "": return
 	var a: Dictionary = Armas.TABELA[id]
 	var v := vetor(m.mira)
-	var bx: int = m.x + v.x * 24
-	var by: int = m.y - m.alt + 11 * U + v.y * 24
+	var boca := _boca(i, m.x, m.y - m.alt + 11 * U, v, 24)
+	var bx := boca.x
+	var by := boca.y
 	if m.armas[s].mun > 0: m.armas[s].mun -= 1
 	# a chama sai sem parar: um som a cada tres
 	if id != "chamas" or m.armas[s].mun % 3 == 0: eventos.append(["tiro", bx, by, id, m.mira])
@@ -821,12 +833,13 @@ func _disparar(i: int, s: int) -> void:
 ## Laser: atravessa robos e caixotes e para na primeira parede
 func _raio(i: int, m: Dictionary) -> void:
 	var v := vetor(m.mira)
-	var x: int = m.x + v.x * 22
-	var y: int = m.y - m.alt + 11 * U + v.y * 22
+	# sai do ombro, e nao do cano, para pegar tambem quem esta colado
+	var x: int = m.x
+	var y: int = m.y - m.alt + 11 * U
 	var fere: bool = m.feixe % 3 == 1
 	var alvos := _alvos(i)
 	var feridos := []
-	for k in 130:
+	for k in 134:
 		if x < 0 or y < 0 or x >= LARG * T or y >= ALT * T: break
 		var b: int = e.tiles[y / T * LARG + x / T]
 		if b == 1: break
@@ -875,10 +888,12 @@ func _mover_tiros() -> void:
 				p.vx = v.x * vel / U
 				p.vy = v.y * vel / U
 			var n := maxi(absi(p.vx), absi(p.vy)) / (5 * U) + 1
-			for k in n:
+			# no primeiro passo confere tambem onde nasceu, para nao pular quem esta colado
+			for k in range(-1 if p.idade == 1 else 0, n):
 				if fim: break
-				p.x += p.vx / n
-				p.y += p.vy / n
+				if k >= 0:
+					p.x += p.vx / n
+					p.y += p.vy / n
 				for a in alvos:
 					if not _dentro(a, p.x, p.y): continue
 					fim = true
@@ -887,7 +902,7 @@ func _mover_tiros() -> void:
 						a.vx += p.vx / 24
 						_efeito(p, a)
 					break
-				if not fim and solido(p.x, p.y):
+				if k >= 0 and not fim and solido(p.x, p.y):
 					fim = true
 					if p.id == "gancho" and not a_pe(p.dono) and e.tiles[clampi(p.y / T, 0, ALT - 1) * LARG + clampi(p.x / T, 0, LARG - 1)] == 1:
 						var m := corpo(p.dono)

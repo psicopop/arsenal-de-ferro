@@ -33,6 +33,24 @@ func _init() -> void:
 	s.e.mechas[1].x = s.e.mechas[0].x + 100 * 256
 	for i in 60: s.passo(Simulacao.TIRO[0], 0)
 	ok(s.e.mechas[1].vida < 1200, "rifle causa dano")
+	# colado no rival, nos dois sentidos, toda arma de tiro acerta
+	for arma in ["rifle", "escopeta", "canhao", "laser", "chamas", "gancho", "teia"]:
+		var errou := []
+		for ch in Chassis.TABELA:
+			for d in [-30, -20, -12, -8, -4, 0, 4, 8, 12, 20, 30]:
+				var mont := ["", "", "", "", "aranha" if arma == "teia" else "padrao"]
+				var sl: int = maxi(0, Armas.TABELA[arma].slot)
+				if arma != "teia": mont[sl] = arma
+				s = Simulacao.new(mont, ["", "", "", "", ch], 1)
+				var eu: Dictionary = s.e.mechas[0]
+				var ele: Dictionary = s.e.mechas[1]
+				eu.x += 60 * 256
+				ele.x = eu.x + d * 256
+				eu.face = 1 if d >= 0 else -1
+				var cheia: int = ele.vida
+				for i in 40: s.passo(Simulacao.ESPECIAL if arma == "teia" else Simulacao.TIRO[sl], 0)
+				if ele.vida == cheia: errou.append([ch, d])
+		ok(errou.is_empty(), "colado, acerta com %s %s" % [arma, errou])
 	# escudo reduz
 	var sem := 1200 - int(s.e.mechas[1].vida)
 	s = Simulacao.new(a, ["rifle", "escudo", "", ""], 1)

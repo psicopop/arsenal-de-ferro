@@ -7,6 +7,7 @@ Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat
 - `sim/fases.gd`: desenho das arenas. Para criar uma fase, copie um item da lista.
 - `sim/simulacao.gd`: regras da luta.
 - `sim/robo.gd`: adversário e seus três níveis (`NIVEIS`). `sim/rotas.gd`: caminhos que cada chassi consegue fazer.
+- `sim/treino.gd`: passos, textos e arena do treino. `testes/treino.gd` joga o treino inteiro.
 - `rede/`: luta pela internet, só na versão web. `duelo.gd` sincroniza as duas lutas, `ponte.gd` é o JavaScript da conexão e `rede.gd` liga os dois. O serviço público do PeerJS só apresenta os jogadores; se ele sair do ar, ninguém entra em luta nova.
 - `visual/`: desenho, letras e som. `arte/`: peças em PNG, que podem ser redesenhadas à mão.
 - `visual/ajuda.gd`: tela COMO JOGAR. Teclas, armas e robôs vêm das tabelas e mudam sozinhos.
