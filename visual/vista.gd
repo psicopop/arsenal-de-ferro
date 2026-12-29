@@ -23,7 +23,7 @@ var part := []
 var anim := []            # explosoes animadas: [folha, tamanho, quadros, x, y, idade]
 # textura, fator x, fator y, base (onde termina com a camera no chao), brilho
 const FUNDOS := {
-	"posto": [["ceu", 0.0, .15, 215, 1.0], ["cidade", .35, .3, 190, 1.0]],
+	"posto": [["fases/posto_longe", .1, .15, 205, .75], ["fases/posto_perto", .35, .3, 175, .8]],
 	"ind": [["fases/ind_ceu", 0.0, .3, 180, .75], ["fases/ind_longe", .12, .2, 130, 1.0], ["fases/ind_meio", .25, .28, 150, 1.0], ["fases/ind_perto", .45, .36, 124, .7]],
 	"city": [["fases/city_ceu", .04, .15, 180, 1.0], ["fases/city_meio", .2, .25, 122, .75], ["fases/city_perto", .45, .4, 150, .5]],
 	"city2": [["fases/city2_ceu", .08, .15, 180, .7], ["fases/city2_meio", .22, .25, 150, .75], ["fases/city2_perto", .45, .36, 140, .5]]}
@@ -490,7 +490,7 @@ func _painel(c: Vector2) -> void:
 		var h: Dictionary = Chassis.TABELA[m.ch].esp
 		var pode: bool = m.esp == 0 and not m.pane and m.energia >= int(h.energia)
 		Letras.escrever(self, "%s: %s" % [rotulo_esp, h.nome], Vector2(8, oy + 149), Color("ffd24a") if m.esp_t > 0 else (Color("7dffd0") if pode else Color("777b90")))
-		if m.esp > 0: _barra(Vector2(8, oy + 159), 60, 1, 1.0 - float(m.esp) / int(h.recarga), Color("7dffd0"))
+		if m.esp > 0: _barra(Vector2(8, oy + 159), 60, 1, 1.0 - float(m.esp) / Melhorias.espera(m.ch, m.mel), Color("7dffd0"))
 	# seta para o rival fora da tela
 	var q := Vector2(r.x, r.y) / U + Vector2(0, -28) - c
 	if r.vida > 0 and not Rect2(Vector2.ZERO, tela).has_point(q):

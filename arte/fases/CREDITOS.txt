@@ -4,3 +4,7 @@ https://opengameart.org/content/industrial-parallax-background
 https://opengameart.org/content/warped-city
 https://opengameart.org/content/warped-city-2
 https://opengameart.org/content/animated-explosions
+
+Cenario do Posto Avancado (posto_longe e posto_perto):
+feito com inteligencia artificial no SpriteCook (spritecook.ai) e editado para o jogo.
+Nao e CC0: vale o que dizem os termos do SpriteCook.

@@ -42,7 +42,7 @@ const QUARTO := [0, 13, 25, 38, 50, 62, 74, 86, 98, 109, 121, 132, 142, 152, 162
 var e: Dictionary = {}
 var eventos: Array = []   # so para som e efeitos; nao faz parte do estado
 
-func _init(montagem1: Array, montagem2: Array, semente := 1, fase := 0, perigos := true) -> void:
+func _init(montagem1: Array, montagem2: Array, semente := 1, fase := 0, perigos := true, melhorias := [[], []]) -> void:
 	var f: Dictionary = Fases.TABELA[fase]
 	var chao: int = f.chao * T
 	var tiles := _arena(f)
@@ -50,7 +50,7 @@ func _init(montagem1: Array, montagem2: Array, semente := 1, fase := 0, perigos 
 	vida_t.resize(LARG * ALT)
 	vida_t.fill(VIDA_BLOCO)
 	e = {"tick": 0, "rng": semente, "pausa": 0, "guardado": [0, 0], "fase": fase, "perigos": perigos, "tiles": tiles, "vida_t": vida_t, "mechas": [
-			_mecha(montagem1, 7 * T, chao, 1, 0), _mecha(montagem2, (LARG - 7) * T, chao, -1, 1)],
+			_mecha(montagem1, 7 * T, chao, 1, 0, melhorias[0]), _mecha(montagem2, (LARG - 7) * T, chao, -1, 1, melhorias[1])],
 		"pilotos": [_piloto(0), _piloto(1)],
 		"tiros": [], "itens": [], "caixa": 600, "zona_e": 0, "zona_d": LARG * T}
 	# dois robos vazios, de tipos diferentes, num piso sorteado: a mesma distancia para os dois
@@ -141,17 +141,19 @@ static func _arena(f: Dictionary) -> PackedByteArray:
 				t[y * LARG + LARG - 1 - x] = r[4]
 	return t
 
-static func _mecha(montagem: Array, x: int, y: int, face: int, piloto: int) -> Dictionary:
+static func _mecha(montagem: Array, x: int, y: int, face: int, piloto: int, mel := []) -> Dictionary:
 	var armas := []
 	for s in 4:
 		var id: String = montagem[s]
-		armas.append({"id": id, "mun": 0 if id == "" else int(Armas.TABELA[id].municao)})
+		armas.append({"id": id, "mun": 0 if id == "" else Melhorias.municao(id, mel)})
 	var ch := Chassis.de(montagem)
 	var d: Dictionary = Chassis.TABELA[ch]
-	return {"ch": ch, "piloto": piloto, "ultimo": piloto, "morto": false,
+	var vida := Melhorias.mais(int(d.vida), mel, Melhorias.BLINDAGEM)
+	var braco := Melhorias.mais(int(d.braco), mel, Melhorias.BLINDAGEM)
+	return {"ch": ch, "mel": mel.duplicate(), "piloto": piloto, "ultimo": piloto, "morto": false,
 		"x": x, "y": y, "vx": 0, "vy": 0, "ml": int(d.larg) * U, "alt": int(d.alt) * U,
 		"face": face, "mira": 0 if face > 0 else 64,
-		"chao": true, "vida": int(d.vida), "vida_max": int(d.vida), "braco": [int(d.braco), int(d.braco)], "armas": armas,
+		"chao": true, "vida": vida, "vida_max": vida, "braco": [braco, braco], "armas": armas,
 		"rec": [0, 0, 0, 0], "prep": 0, "prep_slot": -1, "energia": ENERGIA, "pane": false,
 		"espera": 0, "ant": 0, "escudo": false, "corte": 0, "acertou": false,
 		"soco": 0, "atordoado": 0, "piscar": 0, "jato": false, "troca": 0, "bateu": 0,
@@ -369,7 +371,15 @@ func _pular(b: Dictionary, c: int, forca: int, empuxo: int, teto: int, gasto: in
 
 func _recarregar(b: Dictionary, carga: int) -> void:
 	if b.espera > 0: b.espera -= 1
-	else: b.energia = mini(ENERGIA, b.energia + (14 if b.chao else 5) * (100 - carga) / 100)
+	else:
+		var ganho := (14 if b.chao else 5) * (100 - carga)
+		var n := Melhorias.nivel(b.get("mel", []), Melhorias.REATOR)
+		if n == 0: ganho /= 100
+		else:
+			# guarda a sobra pelo relogio da luta: sem isso, uma melhoria pequena sumiria na conta
+			ganho *= 100 + int(Melhorias.TABELA[Melhorias.REATOR].por) * n
+			ganho = (int(e.tick) + 1) * ganho / 10000 - int(e.tick) * ganho / 10000
+		b.energia = mini(ENERGIA, b.energia + ganho)
 	if b.pane and b.energia >= 300: b.pane = false
 
 func _fisica(b: Dictionary) -> void:
@@ -482,6 +492,7 @@ func _andar(m: Dictionary, c: int) -> void:
 	var vmax: int = int(d.vel) - peso * 4
 	if m.ch == "tanque": vmax = int(d.vel) - peso * 2
 	if m.bola: vmax = 1500
+	vmax = Melhorias.mais(vmax, m.mel, Melhorias.MOTOR)
 	if m.escudo or m.prep > 0 or m.feixe > 0: vmax /= 2
 	if m.lento > 0: vmax /= 2
 	var carga := 0
@@ -689,7 +700,7 @@ func _especial(i: int, m: Dictionary, c: int) -> void:
 		eventos.append(["vazio", m.x, m.y])
 		return
 	_gastar(m, int(h.energia))
-	m.esp = int(h.recarga)
+	m.esp = Melhorias.espera(m.ch, m.mel)
 	var v := vetor(m.mira)
 	var meio: int = m.y - m.alt / 2
 	match m.ch:
@@ -726,7 +737,7 @@ func _especial(i: int, m: Dictionary, c: int) -> void:
 				var ry: int = r.y - r.alt / 2
 				if absi(r.x - m.x) > 85 * U + r.ml or absi(ry - meio) > 85 * U: continue
 				var lado := 1 if r.x > m.x or (r.x == m.x and m.face > 0) else -1
-				_ferir(r, 40, r.x - lado * r.ml, ry, lado, "golpe")
+				_ferir(r, Melhorias.mais(40, m.mel, Melhorias.POTENCIA), r.x - lado * r.ml, ry, lado, "golpe")
 				r.vx = lado * 1500
 				r.vy = -700
 				if r.has("atordoado"):
@@ -743,7 +754,7 @@ func _golpe(j: int, m: Dictionary, dano: int, alcance: int) -> void:
 		if absi(r.x - fx) >= r.ml + alcance * U / 2 or absi(ry - m.y + m.alt / 2) >= (r.alt + m.alt) / 2: continue
 		m.acertou = true
 		var px: int = r.x - m.face * 8 * U
-		_ferir(r, dano, px, r.y - r.alt * 3 / 5, m.face, "golpe")
+		_ferir(r, Melhorias.mais(dano, m.mel, Melhorias.POTENCIA), px, r.y - r.alt * 3 / 5, m.face, "golpe")
 		# os dois se afastam: ninguem repete o golpe sem andar ate o rival de novo
 		var encurralado: bool = r.has("atordoado") and (firme(r) or not _livre(r, r.x + m.face * 8 * U, r.y))
 		r.vx = m.face * EMPURRA
@@ -759,9 +770,16 @@ func _tiro(i: int, id: String, x: int, y: int, vx: int, vy: int) -> Dictionary:
 	var a: Dictionary = Armas.TABELA[id]
 	var p := {"id": id, "dono": i, "x": x, "y": y, "vx": vx, "vy": vy, "dano": int(a.dano),
 		"vida": int(a.vida), "raio": int(a.raio), "idade": 0, "dir": 0}
-	if not a_pe(i) and id != "minas" and firme(corpo(i)): p.dano = p.dano * 7 / 5
+	if not a_pe(i):
+		var m := corpo(i)
+		p.dano = Melhorias.mais(p.dano, m.mel, Melhorias.POTENCIA)
+		if id != "minas" and firme(m): p.dano = p.dano * _fincado(m) / 100
 	e.tiros.append(p)
 	return p
+
+## Dano do Tanque fincado, em %: 140, e mais 5 por nivel de habilidade
+func _fincado(m: Dictionary) -> int:
+	return 140 + 5 * Melhorias.nivel(m.mel, Melhorias.HABILIDADE)
 
 ## Onde o tiro nasce: na ponta do cano, ou antes, se o rival estiver colado entre o ombro e ela
 func _boca(i: int, x: int, y: int, v: Vector2i, cano: int) -> Vector2i:
@@ -851,7 +869,7 @@ func _raio(i: int, m: Dictionary) -> void:
 			for a in alvos:
 				if a in feridos or not _dentro(a, x, y, 3 * U): continue
 				feridos.append(a)
-				_ferir(a, int(Armas.TABELA.laser.dano) * (7 if firme(m) else 5) / 5, x, y, signi(v.x) if v.x != 0 else -a.get("face", 1), "bala")
+				_ferir(a, Melhorias.mais(int(Armas.TABELA.laser.dano), m.mel, Melhorias.POTENCIA) * (_fincado(m) if firme(m) else 100) / 100, x, y, signi(v.x) if v.x != 0 else -a.get("face", 1), "bala")
 		x += v.x * 6
 		y += v.y * 6
 	m.fx = x
@@ -993,7 +1011,7 @@ func _ferir(m: Dictionary, dano: int, x: int, y: int, sentido: int, tipo: String
 		return
 	var frente: bool = sentido != m.face
 	if m.bola: dano = dano * 3 / 5
-	if firme(m): dano = dano * 2 / 3
+	if firme(m): dano = dano * (200 - 12 * Melhorias.nivel(m.mel, Melhorias.HABILIDADE)) / 300
 	if m.escudo and frente:
 		_gastar(m, dano * 3 / 2)
 		eventos.append(["bloqueio", x, y])
@@ -1094,7 +1112,7 @@ func _mover_itens() -> void:
 			if it.id == "caixa":
 				for a in m.armas:
 					if a.id != "" and a.mun >= 0:
-						var cheio: int = Armas.TABELA[a.id].municao
+						var cheio := Melhorias.municao(a.id, m.mel)
 						a.mun = mini(cheio, a.mun + (cheio + 1) / 2)
 				e.caixa = 1200
 				pego = true

@@ -59,7 +59,7 @@ func _initialize() -> void:
 
 func _roteiro() -> void:
 	await espera(5)
-	for k in 3: await toque(KEY_S)
+	for k in 4: await toque(KEY_S)
 	await toque(KEY_ENTER)
 	ok(j.estado == 12 and j.lin == 0, "menu abre o como jogar")
 	await toque(KEY_D)
@@ -119,7 +119,7 @@ func _roteiro() -> void:
 	ok(Opcoes.v.perigos, "e ligam de novo")
 	await toque(KEY_ESCAPE)
 	ok(j.som.tocando == "menu", "musica do menu")
-	for k in 5: await toque(KEY_W)
+	for k in 6: await toque(KEY_W)
 	await toque(KEY_SPACE)
 	await toque(KEY_UP)
 	ok(j.estado == 6 and Opcoes.v.dificuldade == 2, "escolhe a dificuldade do robo")
@@ -127,7 +127,7 @@ func _roteiro() -> void:
 	ok(j.robo.nivel == Robo.NIVEIS[2], "robo usa a dificuldade escolhida")
 	ok(j._ativas().size() == 1 and j._nome(1) == "ROBÔ" and j._cor(0) != j._cor(1), "sozinho, so uma tela e cores diferentes")
 	await toque(KEY_ESCAPE)
-	await toque(KEY_S)
+	for k in 2: await toque(KEY_S)
 	await toque(KEY_SPACE)
 	ok(j.estado == 13 and j.lin == 0, "em dupla, pergunta os nomes")
 	for k in [[KEY_W, "w"], [KEY_SPACE, " "], [KEY_S, "ã"], [KEY_X, "$"], [KEY_M, "m"], [KEY_BACKSPACE, ""]]: await letra(k[0], k[1])

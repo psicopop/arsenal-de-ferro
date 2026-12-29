@@ -45,4 +45,4 @@ Controles de videogame também funcionam, e tudo pode ser trocado no menu **Cont
 
 Feito no [Godot 4.8](https://godotengine.org). O guia dos arquivos está em [LEIA-ME.md](LEIA-ME.md).
 
-Músicas, sons, cenários e explosões são de outros autores e de uso livre: veja os créditos de [áudio](audio/CREDITOS.txt) e de [arte](arte/fases/CREDITOS.txt).
+Músicas, sons, cenários e explosões são de outros autores e de uso livre, menos o cenário do Posto Avançado, feito com IA no SpriteCook: veja os créditos de [áudio](audio/CREDITOS.txt) e de [arte](arte/fases/CREDITOS.txt).

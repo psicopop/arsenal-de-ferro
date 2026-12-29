@@ -1,6 +1,6 @@
 extends Node2D
 ## Fluxo da partida: menu > garagem > luta > resultado > ajuste > luta ...
-enum {MENU, GARAGEM, CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA, FASE, CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA, NOMES, TREINO}
+enum {MENU, GARAGEM, CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA, FASE, CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA, NOMES, TREINO, CAMPEONATO, LOJA}
 const S := preload("res://sim/simulacao.gd")
 # cor das letras de cada paleta (p1 a p4 em arte/)
 const COR_TXT := [Color("7fb0ff"), Color("ff8a70"), Color("86e08e"), Color("ffd860")]
@@ -14,8 +14,8 @@ var contra_robo := true
 var pausa := false
 var ajuste := false       # garagem entre rounds: so uma peca
 var opcao := 0
-var itens := ["robo", "dois", "treino", "ajuda", "controles", "opcoes", "nomes", "sair"]
-const ITENS := {"robo": "1 JOGADOR CONTRA ROBÔ", "online": "JOGAR ONLINE", "dois": "2 JOGADORES", "treino": "TREINO", "ajuda": "COMO JOGAR", "controles": "CONTROLES", "opcoes": "OPÇÕES", "nomes": "NOMES", "sair": "SAIR DO JOGO"}
+var itens := ["robo", "campeonato", "dois", "treino", "ajuda", "controles", "opcoes", "nomes", "sair"]
+const ITENS := {"robo": "1 JOGADOR CONTRA ROBÔ", "campeonato": "CAMPEONATO", "online": "JOGAR ONLINE", "dois": "2 JOGADORES", "treino": "TREINO", "ajuda": "COMO JOGAR", "controles": "CONTROLES", "opcoes": "OPÇÕES", "nomes": "NOMES", "sair": "SAIR DO JOGO"}
 var fase: int = Fases.TABELA.size()   # esse valor = aleatoria
 var fase_atual := 0
 var menu_novo := 0        # teclas fixas apertadas neste passo
@@ -39,11 +39,15 @@ var sim: Simulacao
 var robo: Robo
 var treino: Treino         # preenchido so durante o treino
 var modo_treino := ""     # "aprender", "livre" ou nada
+var camp: Campeonato      # preenchido so durante o campeonato
+var recado := 0           # loja: pisca quando falta dinheiro
+var apagar := false       # confirmacao para recomecar o campeonato
 var som: Som
 var vistas: Array[Vista] = []
 var caixas: Array[SubViewportContainer] = []
 var topo: Node2D
 var lupa: Node2D
+var lupa_rival: Node2D
 var depois := ""          # para onde a tela de nomes leva
 var perguntou := {}       # so pede o nome uma vez por modo
 var nome_rival := ""
@@ -76,7 +80,7 @@ var _clique := 0          # cliques mais curtos que um passo do jogo
 func _ready() -> void:
 	if OS.has_feature("web"):
 		# nao ha "sair do jogo" numa pagina
-		itens = ["robo", "online", "dois", "treino", "ajuda", "controles", "opcoes", "nomes"]
+		itens = ["robo", "campeonato", "online", "dois", "treino", "ajuda", "controles", "opcoes", "nomes"]
 		# aproveita a janela inteira do navegador, mesmo sem ser multiplo exato
 		get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	Controles.carregar()
@@ -107,8 +111,14 @@ func _ready() -> void:
 	lupa.position = Ajuda.PES
 	lupa.scale = Vector2.ONE * Ajuda.ZOOM
 	lupa.visible = false
-	lupa.draw.connect(func(): DesenhoMecha.desenhar(lupa, _boneco(0, Ajuda.MONTAGEM), Vector2.ZERO, t))
+	lupa.draw.connect(func(): DesenhoMecha.desenhar(lupa, _boneco(0, camp.montagem if camp else Ajuda.MONTAGEM), Vector2.ZERO, t))
 	topo.add_child(lupa)
+	# o proximo rival, na loja
+	lupa_rival = Node2D.new()
+	lupa_rival.position = Loja.PES_RIVAL
+	lupa_rival.visible = false
+	lupa_rival.draw.connect(func(): if camp: DesenhoMecha.desenhar(lupa_rival, _boneco(1, camp.atual().montagem), Vector2.ZERO, t))
+	topo.add_child(lupa_rival)
 	if Rede.existe():
 		rede = Rede.new()
 		if rede.convite().length() == 5:
@@ -199,6 +209,7 @@ func _sortear(nome: String, opcoes: Array) -> Variant:
 	return x
 
 func _fase_da_vez() -> int:
+	if camp: return camp.atual().fase
 	return fase if fase < Fases.TABELA.size() else int(_sortear("fase", range(Fases.TABELA.size())))
 
 ## Um so controle: J1 contra o robo, J2 em dupla
@@ -225,7 +236,7 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventMouse: _mexer_mouse(ev)
 	if ev is InputEventJoypadButton and ev.pressed: _pausar_no_controle(ev.button_index)
-	if ev is InputEventJoypadButton and ev.pressed and estado in [CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA, NOMES, TREINO]:
+	if ev is InputEventJoypadButton and ev.pressed and estado in [CONTROLES, OPCOES, ONLINE, CODIGO, ESPERA, AJUDA, NOMES, TREINO, CAMPEONATO, LOJA]:
 		var m := {JOY_BUTTON_DPAD_LEFT: S.ESQ, JOY_BUTTON_DPAD_RIGHT: S.DIR, JOY_BUTTON_DPAD_UP: S.CIMA, JOY_BUTTON_DPAD_DOWN: S.BAIXO, JOY_BUTTON_A: S.PULO}
 		menu_novo |= m.get(ev.button_index, 0)
 		if ev.button_index == JOY_BUTTON_B: _ir_menu()
@@ -277,6 +288,7 @@ func _ir_menu() -> void:
 	pausa = false
 	treino = null
 	modo_treino = ""
+	camp = null
 	estado = MENU
 
 func _physics_process(_d: float) -> void:
@@ -303,6 +315,8 @@ func _physics_process(_d: float) -> void:
 			ESPERA: _espera(geral)
 			NOMES: _nomes(fixo)
 			TREINO: _menu_treino(geral)
+			CAMPEONATO: _campeonato(geral)
+			LOJA: _loja(geral)
 			GARAGEM: _garagem(novo)
 			CONTAGEM:
 				relogio -= 1
@@ -314,12 +328,17 @@ func _physics_process(_d: float) -> void:
 			FIM_PARTIDA:
 				if geral & (S.PULO | S.TIRO[0]):
 					if online: _pedir_revanche()
+					elif camp: _voltar_do_premio()
 					else: _ir_menu()
 	_ambiente()
 	DesenhoMecha.cores = [_cor(0), _cor(1)]
 	for k in 2: caixas[k].visible = estado in [CONTAGEM, LUTA, FIM_ROUND, FIM_PARTIDA] and (not _inteira() or k == eu)
-	lupa.visible = estado == AJUDA and lin == 0
+	lupa.visible = estado == AJUDA and lin == 0 or estado == LOJA
+	lupa.position = Loja.PES if estado == LOJA else Ajuda.PES
+	lupa.scale = Vector2.ONE * (Loja.ZOOM if estado == LOJA else Ajuda.ZOOM)
 	lupa.queue_redraw()
+	lupa_rival.visible = estado == LOJA
+	lupa_rival.queue_redraw()
 	topo.queue_redraw()
 	# na luta, o ponteiro vira a mira desenhada pelo jogo
 	var modo := Input.MOUSE_MODE_HIDDEN if _mirando() else Input.MOUSE_MODE_VISIBLE
@@ -368,6 +387,11 @@ func _menu(n: int) -> void:
 			"treino":
 				estado = TREINO
 				lin = 0
+			"campeonato":
+				camp = Campeonato.carregar()
+				estado = CAMPEONATO
+				lin = 0
+				apagar = false
 			"sair": get_tree().quit()
 			_:
 				_preparar(item == "robo")
@@ -381,6 +405,77 @@ func _preparar(sozinho: bool) -> void:
 	elif not contra_robo and sozinho: montagem_j2 = montagem[1].duplicate()
 	contra_robo = sozinho
 	_zerar()
+
+# ---------- campeonato: lista de rivais > loja > garagem > luta > premio > loja
+
+func _opcoes_campeonato() -> Array:
+	if not Campeonato.existe(): return ["COMEÇAR", "VOLTAR"]
+	var novo := "APAGAR TUDO E RECOMEÇAR? ENTER: SIM" if apagar else "NOVO CAMPEONATO"
+	return [novo, "VOLTAR"] if camp.campeao() else ["CONTINUAR", novo, "VOLTAR"]
+
+func _campeonato(n: int) -> void:
+	var op := _opcoes_campeonato()
+	if n & (S.CIMA | S.BAIXO):
+		lin = posmod(lin + (1 if n & S.BAIXO else -1), op.size())
+		apagar = false
+		som.tocar("menu")
+	if not n & (S.PULO | S.TIRO[0]): return
+	som.tocar("ok")
+	if lin == op.size() - 1:
+		_ir_menu()
+		return
+	if op[lin] == "NOVO CAMPEONATO":
+		apagar = true
+		return
+	if op[lin] != "CONTINUAR":
+		camp = Campeonato.new()
+		camp.salvar()
+	apagar = false
+	_abrir_loja()
+
+func _abrir_loja() -> void:
+	estado = LOJA
+	lin = 0
+	recado = 0
+	_preparar(true)
+	cor_robo = camp.atual().cor
+
+## Tres pecas de cada lado e LUTAR embaixo
+func _loja(n: int) -> void:
+	recado = maxi(0, recado - 1)
+	var antes := lin
+	if n & (S.ESQ | S.DIR) and lin < Loja.LUTAR: lin = (lin + 3) % 6
+	if n & S.BAIXO: lin = 0 if lin == Loja.LUTAR else (Loja.LUTAR if lin % 3 == 2 else lin + 1)
+	if n & S.CIMA: lin = 2 if lin == Loja.LUTAR else (Loja.LUTAR if lin % 3 == 0 else lin - 1)
+	if lin != antes:
+		recado = 0
+		som.tocar("menu")
+	if not n & (S.PULO | S.TIRO[0]): return
+	if lin == Loja.LUTAR: _lutar_campeonato()
+	elif camp.comprar(lin): som.tocar("pegou")
+	else:
+		recado = 50 if camp.preco(lin) >= 0 else 0
+		som.tocar("vazio")
+
+func _lutar_campeonato() -> void:
+	_preparar(true)
+	montagem[0] = camp.montagem.duplicate()
+	cor_robo = camp.atual().cor
+	robo = Robo.new(randi(), camp.atual().nivel)
+	camp.comecar_luta()
+	_abrir_garagem()
+
+func _voltar_do_premio() -> void:
+	som.tocar("ok")
+	if camp.campeao():
+		estado = CAMPEONATO
+		lin = 0
+		apagar = false
+	else: _abrir_loja()
+
+func _melhorias(j: int) -> Array:
+	if camp == null: return []
+	return camp.mel if j == 0 else camp.atual().mel
 
 func _menu_treino(n: int) -> void:
 	if n & S.CIMA: lin = posmod(lin - 1, 3)
@@ -771,7 +866,8 @@ func _abrir_garagem() -> void:
 	pronto = [false, false]
 	anterior = montagem.duplicate(true)
 	if contra_robo:
-		montagem[1] = robo.trocar(montagem[1], montagem[0]) if ajuste else robo.montar()
+		if camp: montagem[1] = camp.atual().montagem.duplicate()
+		else: montagem[1] = robo.trocar(montagem[1], montagem[0]) if ajuste else robo.montar()
 		pronto[1] = true
 
 func _garagem(novo: Array) -> void:
@@ -818,6 +914,9 @@ func _comecar() -> void:
 	if modo_treino == "livre":
 		_abrir_treino()
 		return
+	if camp:
+		camp.montagem = montagem[0].duplicate()
+		camp.salvar()
 	_abrir_luta(_fase_da_vez(), randi() & 0xffffff, Opcoes.v.perigos)
 
 ## Os perigos seguem a escolha de quem criou a sala
@@ -831,7 +930,7 @@ func _comecar_online(f: int, semente: int, perigos: bool) -> void:
 func _abrir_luta(f: int, semente: int, perigos: bool) -> void:
 	fase_atual = f
 	musica_luta = _sortear("musica", Som.DE_LUTA)
-	sim = S.new(montagem[0], montagem[1], semente, fase_atual, perigos)
+	sim = S.new(montagem[0], montagem[1], semente, fase_atual, perigos, [_melhorias(0), _melhorias(1)])
 	_por_vistas()
 	estado = CONTAGEM
 	relogio = 180
@@ -874,6 +973,8 @@ func _luta(c: Array, novo: Array) -> void:
 		if r >= 0:
 			ultimo = r
 			if r < 2: placar[r] += 1
+			# a pe, venceu sem robo: nao ha vida para contar
+			if camp and r == 0: camp.venceu_round(0 if sim.a_pe(0) else int(sim.corpo(0).vida), int(sim.corpo(0).get("vida_max", 1)))
 			for k in 2:
 				var m: Dictionary = sim.e.pilotos[k]
 				if m.vida <= 0: sim.eventos.append(["explosao", m.x, m.y - 6 * S.U, 24])
@@ -889,7 +990,12 @@ func _luta(c: Array, novo: Array) -> void:
 			for v in _ativas(): v.atualizar([])
 		relogio -= 1
 		if relogio <= 0 or (relogio < 130 and (novo[0] | novo[1]) & S.PULO):
-			if placar.max() >= 2: estado = FIM_PARTIDA
+			if placar.max() >= 2:
+				estado = FIM_PARTIDA
+				if camp:
+					cor_robo = camp.atual().cor
+					nome_rival = camp.atual().nome
+					camp.terminar(placar[0] > placar[1])
 			else:
 				round_n += 1
 				ajuste = true
@@ -903,6 +1009,8 @@ func _nome(j: int) -> String:
 	if online:
 		if j == eu: return meu if meu != "" else "VOCÊ"
 		return nome_rival if not nome_rival in ["", meu] else "RIVAL"
+	# depois da luta o campeonato ja aponta para o proximo: vale o nome guardado
+	if j == 1 and camp: return nome_rival if estado == FIM_PARTIDA else String(camp.atual().nome)
 	if j == 1 and contra_robo: return "ROBÔ" if modo_treino == "" else "ALVO"
 	var n: String = Opcoes.v["nome%d" % (j + 1)]
 	return n if n != "" else "JOGADOR %d" % (j + 1)
@@ -1015,8 +1123,8 @@ func _desenhar() -> void:
 	match estado:
 		MENU:
 			_fundo()
-			_txt("ARSENAL DE FERRO", 320, 50, Color("ffd24a"), 4)
-			_txt("DUELO DE MECHAS", 320, 92, Color("c9d2d9"), 2)
+			_txt("ARSENAL DE FERRO", 320, 40, Color("ffd24a"), 4)
+			_txt("DUELO DE MECHAS", 320, 80, Color("c9d2d9"), 2)
 			var tipos: Array = Chassis.TABELA.keys()
 			for k in 5:
 				var mont: Array = [["rifle", "espada", "misseis", ""], ["canhao", "escudo", "morteiro", ""], ["laser", "", "", "minas"], ["rifle", "chamas", "", ""], ["rifle", "espada", "", ""]][k].duplicate()
@@ -1028,9 +1136,9 @@ func _desenhar() -> void:
 				_txt(Chassis.TABELA[tipos[k]].nome, 80 + k * 120, 259, Color("c9d2d9"))
 			for i in itens.size():
 				var s := opcao == i
-				_txt(ITENS[itens[i]], 320, 114 + i * 12, Color("ffef9a") if s else Color("8a8fa8"))
-				if s: _txt(">", 242, 114 + i * 12, Color("ffef9a"))
-				if itens[i] == "treino" and not Opcoes.v.treinou: _txt("< COMECE AQUI", 350, 114 + i * 12, Color("7dffd0"), 1, 0)
+				_txt(ITENS[itens[i]], 320, 108 + i * 11, Color("ffef9a") if s else Color("8a8fa8"))
+				if s: _txt(">", 242, 108 + i * 11, Color("ffef9a"))
+				if itens[i] == "treino" and not Opcoes.v.treinou: _txt("< COMECE AQUI", 350, 108 + i * 11, Color("7dffd0"), 1, 0)
 			for j in 2:
 				var n := func(k: int) -> String: return Controles.nome_tecla(Controles.teclas[j][k])
 				var x := 165 + j * 310
@@ -1049,8 +1157,14 @@ func _desenhar() -> void:
 		ONLINE, CODIGO, ESPERA: _desenhar_online()
 		NOMES: _desenhar_nomes()
 		TREINO: _desenhar_menu_treino()
+		CAMPEONATO:
+			_fundo("city2", .6)
+			Loja.lista(topo, camp, _opcoes_campeonato(), lin, COR_TXT)
+		LOJA:
+			_fundo("ind", .55)
+			Loja.loja(topo, camp, lin, t, recado, _cor_txt(1))
 		GARAGEM:
-			_fundo(Fases.TABELA[fase % Fases.TABELA.size()].tema)
+			_fundo(Fases.TABELA[camp.atual().fase if camp else fase % Fases.TABELA.size()].tema)
 			_txt("TROQUE ATÉ UMA PEÇA" if ajuste else "GARAGEM", 320, 14, Color("ffd24a"), 2)
 			_txt("ROUND %d     %d - %d" % [round_n, placar[0], placar[1]] if modo_treino == "" else "ESCOLHA O QUE QUER TESTAR", 320, 36)
 			for j in 2: _painel_garagem(j)
@@ -1081,7 +1195,8 @@ func _desenhar() -> void:
 				var v := 0 if placar[0] > placar[1] else 1
 				_txt("VITÓRIA: " + _nome(v), 320, 130, _cor_txt(v), 4)
 				_txt("%d - %d" % [placar[0], placar[1]], 320, 195, Color.WHITE, 3)
-				_txt(("ESPERANDO O RIVAL ACEITAR..." if revanche[eu] else ("O RIVAL QUER REVANCHE!   PULO: ACEITAR" if revanche[1 - eu] else "PULO: REVANCHE")) if online else "PULO: VOLTAR AO MENU", 320, 240)
+				if camp: Loja.premio(topo, camp, v == 0)
+				else: _txt(("ESPERANDO O RIVAL ACEITAR..." if revanche[eu] else ("O RIVAL QUER REVANCHE!   PULO: ACEITAR" if revanche[1 - eu] else "PULO: REVANCHE")) if online else "PULO: VOLTAR AO MENU", 320, 240)
 				if online: _txt("ESC: SAIR", 320, 258, Color("c9d2d9"))
 			if online: _desenhar_sinal()
 			if _mirando(): _desenhar_mira()
@@ -1115,8 +1230,8 @@ func _painel_garagem(j: int) -> void:
 	var x := 12 + j * 314
 	topo.draw_rect(Rect2(x, 52, 302, 284), Color(.07, .08, .14, .88))
 	topo.draw_rect(Rect2(x, 52, 302, 284), _cor_txt(j).darkened(.4), false, 1)
-	_txt(_nome(j) + (" - " + Robo.NIVEIS[Opcoes.v.dificuldade].nome if j == 1 and contra_robo and modo_treino == "" else ""), x + 10, 62, _cor_txt(j), 1, 0)
-	if (j == 1 and contra_robo or online and j != eu) and not ajuste:
+	_txt(_nome(j) + (" - " + Chassis.TABELA[montagem[1][4]].nome if j == 1 and camp else " - " + Robo.NIVEIS[Opcoes.v.dificuldade].nome if j == 1 and contra_robo and modo_treino == "" else ""), x + 10, 62, _cor_txt(j), 1, 0)
+	if (j == 1 and contra_robo or online and j != eu) and not ajuste and not camp:
 		_txt("MONTAGEM SECRETA" if modo_treino == "" else "FICA PARADO, NÃO ATIRA E SEMPRE VOLTA", x + 151, 180, Color("8a8fa8"))
 		if online: _txt("PRONTO!" if pronto[j] else "ESCOLHENDO...", x + 151, 322, Color("7dffd0") if pronto[j] else Color("ffef9a"))
 		return
@@ -1151,7 +1266,7 @@ func _painel_garagem(j: int) -> void:
 		_txt(Chassis.TABELA[atual].desc if cursor[j] == 4 else Armas.TABELA[atual].desc if atual != "" else ("BRAÇO LIVRE: INVESTIDA E COLETA" if cursor[j] < 2 else "SEM EQUIPAMENTO"), x + 151, 240 if cursor[j] == 4 else 248, Color("c9d2d9"))
 		if cursor[j] == 4: _txt(Chassis.TABELA[atual].esp.nome + ": " + Chassis.TABELA[atual].esp.desc, x + 151, 251, Color("7dffd0"))
 	var k := 0
-	for b in [["PONTOS", Armas.soma(montagem[j], "custo"), Armas.ORCAMENTO], ["PESO", Armas.soma(montagem[j], "peso"), int(Chassis.TABELA[montagem[j][4]].peso)], ["RECARGA DE ENERGIA", 100 - Armas.soma(montagem[j], "carga"), 100], ["BLINDAGEM", int(Chassis.TABELA[montagem[j][4]].vida), 1450]]:
+	for b in [["PONTOS", Armas.soma(montagem[j], "custo"), Armas.ORCAMENTO], ["PESO", Armas.soma(montagem[j], "peso"), int(Chassis.TABELA[montagem[j][4]].peso)], ["RECARGA DE ENERGIA", 100 - Armas.soma(montagem[j], "carga"), 100], ["BLINDAGEM", Melhorias.mais(int(Chassis.TABELA[montagem[j][4]].vida), _melhorias(j), Melhorias.BLINDAGEM), 1800 if camp else 1450]]:
 		var y := 265 + k * 13
 		var passou: bool = b[1] > b[2]
 		_txt(b[0], x + 10, y, Color("8a8fa8"), 1, 0)

@@ -9,11 +9,12 @@ Jogar: dois cliques em `JOGAR.bat`. Abrir no editor: dois cliques em `EDITAR.bat
 - `sim/simulacao.gd`: regras da luta.
 - `sim/robo.gd`: adversário e seus três níveis (`NIVEIS`). `sim/rotas.gd`: caminhos que cada chassi consegue fazer.
 - `sim/treino.gd`: passos, textos e arena do treino. `testes/treino.gd` joga o treino inteiro.
+- `sim/campeonato.gd`: rivais, prêmios e progresso salvo do campeonato. `sim/melhorias.gd`: o que a loja vende, quanto melhora e quanto custa. `visual/loja.gd` desenha as telas; `testes/campeonato.gd` confere tudo e mede a dificuldade.
 - `rede/`: luta pela internet, só na versão web. `duelo.gd` sincroniza as duas lutas, `ponte.gd` é o JavaScript da conexão e `rede.gd` liga os dois. O serviço público do PeerJS só apresenta os jogadores; se ele sair do ar, ninguém entra em luta nova.
 - `visual/`: desenho, letras e som. `arte/`: peças em PNG, que podem ser redesenhadas à mão.
 - `visual/ajuda.gd`: tela COMO JOGAR. Teclas, armas e robôs vêm das tabelas e mudam sozinhos.
 - `visual/controles.gd`: teclas e botões padrão. As escolhas do jogador ficam salvas fora do projeto.
-- `arte/fases/`: cenários e explosões de Luis Zuno (@ansimuz), de uso livre. Fontes em `CREDITOS.txt`.
+- `arte/fases/`: cenários e explosões de Luis Zuno (@ansimuz), de uso livre; o do Posto Avançado (`posto_*`) foi feito com IA no SpriteCook. Fontes em `CREDITOS.txt`.
 - `visual/som.gd`: qual som e qual música toca em cada momento. `audio/`: arquivos e `CREDITOS.txt`.
 - `visual/opcoes.gd`: volumes, vibração, tremor, tela cheia, nomes e cores dos jogadores.
 - `ferramentas/gerar_arte.gd`: recria os PNGs. **Sobrescreve** o que estiver em `arte/`; com nomes no fim (`-- laser gancho`), só essas peças. As cores dos robôs são as paletas `p1` a `p4` (`p0` é o robô vazio); os nomes e as cores das letras ficam em `principal.gd` (`COR_NOME`, `COR_TXT`).
