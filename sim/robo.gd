@@ -179,7 +179,7 @@ func pensar(sim: Simulacao, eu: int) -> int:
 	if m.prep > 0 and m.prep_slot == 0: atirar = barreira != 1
 	if barreira == 0 and perto_v and ids[1] == "espada" and absi(dx) < 62 and not m.pane and rng.randf() < nivel.corte:
 		return _virar(c, dx) | Simulacao.TIRO[1]
-	if barreira == 0 and perto_v and absi(dx) < 46 and m.energia > 300 and (ids[0] == "" or (ids[1] == "" and (reserva == "" or m.armas[1].id == ""))) and rng.randf() < nivel.corte * .3:
+	if barreira == 0 and perto_v and absi(dx) < 46 and m.energia > 300 and (ids[0] == "" or ids[1] == "") and rng.randf() < nivel.corte * .3:
 		if m.ant & (Simulacao.TIRO[0] | Simulacao.TIRO[1]) == 0: return _virar(c, dx) | Simulacao.TIRO[0 if m.armas[0].id == "" and reserva == "" else 1]
 	if ids[1] == "escudo" and m.energia > 220:
 		if _escudo > 0:

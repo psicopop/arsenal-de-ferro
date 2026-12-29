@@ -29,6 +29,7 @@ const FREIO := 90          # quanto o golpe de perto segura quem ataca, por tick
 const EMPURRA := 1400      # velocidade com que o golpe afasta quem apanha
 const RECUA := 450         # e quem bate
 const RECUA_MURO := 1700   # se quem apanha nao tem para onde ir, quem bate sai de perto
+const SOCO := 70            # espera depois do soco
 const CASCO := 10 * U       # altura da arma de reserva
 const FIRME := 12          # ticks fincado ate o Tanque ganhar o bonus
 
@@ -663,13 +664,13 @@ func _agir(i: int, c: int) -> void:
 		if s == 0 and Armas.reserva_de(m) != "":
 			if m.rec[0] == 0: _atirar_reserva(i, m, c & MIRAR != 0)
 			continue
-		if id == "":
-			# braco vazio ou perdido: soco
+		if id == "" or (s == 1 and Armas.soca_sem_bala(m)):
+			# braco vazio, perdido ou (no esquerdo) com a arma sem bala: soco
 			if s < 2 and novo and m.rec[s] == 0 and not m.pane:
 				m.soco = 10
 				m.acertou = false
-				m.rec[0] = maxi(m.rec[0], 70)
-				m.rec[1] = maxi(m.rec[1], 70)
+				m.rec[0] = maxi(m.rec[0], SOCO)
+				m.rec[1] = maxi(m.rec[1], SOCO)
 				_gastar(m, 180)
 				eventos.append(["soco", m.x, m.y])
 				return

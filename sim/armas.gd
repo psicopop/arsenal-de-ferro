@@ -58,7 +58,7 @@ const TABELA := {
 		"dano": 12, "recarga": 14, "preparo": 0, "vel": 1800, "municao": -1, "vida": 45, "raio": 0, "recuo": 0, "desc": ""},
 }
 
-## Chave geral da arma de reserva: com false, a luta volta a ser exatamente a de antes.
+## Chave geral da arma de reserva e do soco sem bala: com false, a luta volta a ser exatamente a de antes.
 static var reserva_ligada := true
 
 static func reserva(ch: String) -> String:
@@ -67,6 +67,10 @@ static func reserva(ch: String) -> String:
 ## A reserva que o botao do braco direito dispara agora; "" = a arma do braco ainda serve
 static func reserva_de(m: Dictionary) -> String:
 	return reserva(m.ch) if m.armas[0].id == "" or m.armas[0].mun == 0 else ""
+
+## Braco esquerdo com a arma sem bala: o botao dele da soco, ate a caixa de municao chegar
+static func soca_sem_bala(m: Dictionary) -> bool:
+	return reserva_ligada and m.armas[1].id != "" and m.armas[1].mun == 0
 
 static func opcoes(slot: int) -> Array:
 	if slot == 4: return Chassis.TABELA.keys()

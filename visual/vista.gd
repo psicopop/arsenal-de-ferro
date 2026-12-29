@@ -532,7 +532,11 @@ func _armas(m: Dictionary) -> void:
 		if reserva != "":
 			txt = Armas.nome(reserva)
 			cor = Color("ffb04a")
+		var soca := s == 1 and Armas.soca_sem_bala(m)
+		if soca:
+			txt = "SOCO"
+			cor = Color("ffb04a")
 		Letras.escrever(self, txt, Vector2(x, oy + 162), cor)
 		if mouse and (s == 0 or s == mouse_arma): Letras.escrever(self, "CLIQUE ESQ." if s == 0 else "CLIQUE DIR.", Vector2(x, oy + 150), Color("ffef9a"))
 		if (a.id != "" or reserva != "") and m.rec[s] > 0:
-			_barra(Vector2(x, oy + 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, int(Armas.TABELA[reserva if reserva != "" else a.id].recarga)), Color("ffd24a"))
+			_barra(Vector2(x, oy + 172), 60, 2, 1.0 - float(m.rec[s]) / maxi(1, Simulacao.SOCO if soca else int(Armas.TABELA[reserva if reserva != "" else a.id].recarga)), Color("ffd24a"))

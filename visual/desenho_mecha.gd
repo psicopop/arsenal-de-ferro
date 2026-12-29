@@ -113,7 +113,9 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 	if m.braco[1] > 0:
 		var id: String = m.armas[1].id
 		var ae := .55
-		if m.escudo: ae = 0.0
+		# com a arma de reserva ligada, quem soca e sempre o esquerdo
+		var soca: bool = m.soco > 0 and Armas.reserva_ligada
+		if m.escudo or soca: ae = 0.0
 		elif id == "" and m.soco > 0 and m.armas[0].id != "": ae = 0.0
 		elif id == "espada":
 			ae = -.9
@@ -121,7 +123,7 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 			elif m.corte > 0: ae = lerpf(.9, -1.6, m.corte / 10.0)
 		elif id != "" and id != "escudo": ae = ang
 		if vazio: ae = 1.1
-		var om := Vector2(5, -36) + o
+		var om := Vector2(5 + (minf(m.soco, 11 - m.soco) * 2 if soca else 0.0), -36) + o
 		_peca(ci, j + "_braco", om, Vector2(2, 4), ae, sombra)
 		var mao := om + Vector2.from_angle(ae) * 12
 		if id == "escudo": _peca(ci, id, mao + Vector2(3, 0), Vector2(3, 17), 0.0 if m.escudo else .35, cor)
@@ -167,7 +169,7 @@ static func desenhar(ci: CanvasItem, m: Dictionary, base: Vector2, t: int) -> vo
 		var id: String = m.armas[0].id
 		var ad := ang if id != "" else .8
 		# soco: o braco vazio estica para a frente
-		if id == "" and m.soco > 0:
+		if id == "" and m.soco > 0 and (not Armas.reserva_ligada or m.braco[1] <= 0):
 			ad = 0.0
 			ombro.x += minf(m.soco, 11 - m.soco) * 2
 		if vazio: ad = 1.0

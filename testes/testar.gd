@@ -408,7 +408,28 @@ func _reserva(a: Array) -> void:
 	var s := _plana(["rifle", "", "", "", "tanque"], a, 150)
 	s.passo(S.TIRO[0], 0)
 	ok(s.e.tiros[0].id == "rifle", "com bala, atira com o rifle")
+	# braco esquerdo sem bala soca; com bala de novo, volta a arma
+	for ch in Chassis.TABELA:
+		s = _plana(["rifle", "chamas", "", "", ch], a, 48)
+		s.e.mechas[0].armas[1].mun = 0
+		var golpes := 0
+		for i in 45:
+			s.passo(S.TIRO[1] if i == 1 else 0, 0)
+			for ev in s.eventos: golpes += int(ev[0] == "golpe")
+		ok(golpes == 1 and s.e.mechas[0].armas[1].id == "chamas", ch + ": lanca-chamas sem bala vira soco e continua na mao")
+	for i in 60: s.passo(0, 0)
+	s.e.mechas[0].armas[1].mun = 5
+	s.passo(S.TIRO[1], 0)
+	ok(s.e.mechas[0].soco == 0 and s.e.mechas[0].armas[1].mun == 4, "com municao, o lanca-chamas volta")
+	s = _plana(["rifle", "chamas", "", "", "padrao"], a, 48)
+	s.e.mechas[0].armas[1].mun = 1
+	for i in 60: s.passo(S.TIRO[1], 0)
+	ok(s.e.mechas[0].armas[1].mun == 0 and s.e.mechas[0].rec[1] == 0, "segurar o botao quando a bala acaba nao solta soco sem querer")
 	Armas.reserva_ligada = false
+	s = _plana(["rifle", "chamas", "", "", "padrao"], a, 48)
+	s.e.mechas[0].armas[1].mun = 0
+	s.passo(S.TIRO[1], 0)
+	ok(s.e.mechas[0].soco == 0, "chave desligada: lanca-chamas sem bala nao soca")
 	s = _plana(["rifle", "", "", "", "tanque"], a, 150)
 	s.e.mechas[0].armas[0].mun = 0
 	for i in 60: s.passo(S.TIRO[0], 0)
