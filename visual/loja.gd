@@ -4,6 +4,7 @@ const PES := Vector2(320, 262)     # onde fica o robo ampliado
 const ZOOM := 2.5
 const PES_RIVAL := Vector2(58, 84)
 const LUTAR := 6
+const TROCAR := 7
 const ICONES := ["caixa", "ombro", "canela", "mochila", "canhao", "cabeca"]
 const OURO := Color("ffd24a")
 const CLARO := Color("c9d2d9")
@@ -62,17 +63,17 @@ static func loja(ci: CanvasItem, c: Campeonato, lin: int, t: int, recado: int, c
 		_niveis(ci, q.position + Vector2(50, 22), c.mel[k], sel and t / 20 % 2 == 0)
 		var preco := c.preco(k)
 		_txt(ci, "COMPLETO" if preco < 0 else valor(preco), q.position.x + 50, q.position.y + 35, VERDE if preco < 0 else (OURO if c.pode(k) else Color("a05a50")), 1, 0)
-	var s := Rect2(220, 296, 200, 22)
-	ci.draw_rect(s, Color("ffd24a") if lin == LUTAR else Color(.07, .08, .14, .9))
-	ci.draw_rect(s, OURO, false, 1)
-	_txt(ci, "LUTAR!", 320, 304, Color("fff6d0") if lin == LUTAR else OURO)
-	if lin == LUTAR:
-		ci.draw_rect(s.grow(-1), Color("8a4a1c"))
-		_txt(ci, "LUTAR!", 320, 304, Color("ffef9a"))
-		_txt(ci, "ESCOLHA AS ARMAS E ENFRENTE " + r.nome, 320, 281, CLARO)
+	for b in [[TROCAR, "TROCAR ROBÔ", 124], [LUTAR, "LUTAR!", 336]]:
+		var s := Rect2(b[2], 296, 180, 22)
+		var sel: bool = lin == b[0]
+		ci.draw_rect(s, Color("8a4a1c") if sel else Color(.07, .08, .14, .9))
+		ci.draw_rect(s, OURO if sel or b[0] == LUTAR else Color("474d5c"), false, 1)
+		_txt(ci, b[1], b[2] + 90, 304, Color("ffef9a") if sel else (OURO if b[0] == LUTAR else CLARO))
+	if lin == LUTAR: _txt(ci, "ENFRENTE " + r.nome, 320, 281, CLARO)
+	elif lin == TROCAR: _txt(ci, "MUDE CHASSI, ARMAS E COR. AS MELHORIAS CONTINUAM", 320, 281, CLARO)
 	else:
 		_txt(ci, "DINHEIRO INSUFICIENTE" if recado > 0 else Melhorias.TABELA[lin].desc + "   " + _mudanca(c, lin), 320, 281, Color("ff8a70") if recado > 0 else CLARO)
-	_txt(ci, "SETAS: ESCOLHER   PULO: " + ("LUTAR" if lin == LUTAR else "COMPRAR") + "   ESC: MENU (FICA SALVO)", 320, 340, FRACO)
+	_txt(ci, "SETAS: ESCOLHER   PULO: " + ("LUTAR" if lin == LUTAR else "TROCAR" if lin == TROCAR else "COMPRAR") + "   ESC: MENU (FICA SALVO)", 320, 340, FRACO)
 
 ## Entrada do campeonato: quem ja caiu, quem falta e o que fazer
 static func lista(ci: CanvasItem, c: Campeonato, opcoes: Array, lin: int, cores: Array) -> void:

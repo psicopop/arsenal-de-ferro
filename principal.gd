@@ -40,6 +40,7 @@ var robo: Robo
 var treino: Treino         # preenchido so durante o treino
 var modo_treino := ""     # "aprender", "livre" ou nada
 var camp: Campeonato      # preenchido so durante o campeonato
+var montando := 0         # garagem do campeonato, antes da luta: 1 = no comeco, 2 = aberta pela loja
 var recado := 0           # loja: pisca quando falta dinheiro
 var apagar := false       # confirmacao para recomecar o campeonato
 var som: Som
@@ -253,6 +254,7 @@ func _input(ev: InputEvent) -> void:
 		elif letra.length() == 1 and Letras.tem(letra) and Opcoes.v[k].length() < Opcoes.NOME_MAX: Opcoes.v[k] += letra
 	if ev.physical_keycode == KEY_ESCAPE:
 		if estado in [CONTAGEM, LUTA]: pausa = not pausa
+		elif estado == GARAGEM and montando == 2: _abrir_loja(Loja.TROCAR)
 		elif estado != MENU: _ir_menu()
 	elif ev.physical_keycode == KEY_BACKSPACE and pausa: _ir_menu()
 	elif ev.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and pausa and modo_treino == "livre":
@@ -289,6 +291,7 @@ func _ir_menu() -> void:
 	treino = null
 	modo_treino = ""
 	camp = null
+	montando = 0
 	estado = MENU
 
 func _physics_process(_d: float) -> void:
@@ -406,7 +409,7 @@ func _preparar(sozinho: bool) -> void:
 	contra_robo = sozinho
 	_zerar()
 
-# ---------- campeonato: lista de rivais > loja > garagem > luta > premio > loja
+# ---------- campeonato: lista de rivais > garagem (so no comeco) > loja > luta > premio > loja
 
 func _opcoes_campeonato() -> Array:
 	if not Campeonato.existe(): return ["COMEÇAR", "VOLTAR"]
@@ -427,31 +430,46 @@ func _campeonato(n: int) -> void:
 	if op[lin] == "NOVO CAMPEONATO":
 		apagar = true
 		return
-	if op[lin] != "CONTINUAR":
+	apagar = false
+	if op[lin] == "CONTINUAR": _abrir_loja()
+	else:
 		camp = Campeonato.new()
 		camp.salvar()
-	apagar = false
-	_abrir_loja()
+		_montar_robo(1)
 
-func _abrir_loja() -> void:
+## Escolher o robo fora da luta: antes da primeira loja ou pelo TROCAR ROBO
+func _montar_robo(de_onde: int) -> void:
+	_preparar(true)
+	montagem[0] = camp.montagem.duplicate()
+	cor_robo = camp.atual().cor
+	cursor[0] = 4
+	montando = de_onde
+	_abrir_garagem()
+
+func _abrir_loja(onde := 0) -> void:
 	estado = LOJA
-	lin = 0
+	montando = 0
+	lin = onde
 	recado = 0
 	_preparar(true)
 	cor_robo = camp.atual().cor
 
-## Tres pecas de cada lado e LUTAR embaixo
+## Tres pecas de cada lado; embaixo, TROCAR ROBO na esquerda e LUTAR na direita
 func _loja(n: int) -> void:
 	recado = maxi(0, recado - 1)
 	var antes := lin
-	if n & (S.ESQ | S.DIR) and lin < Loja.LUTAR: lin = (lin + 3) % 6
-	if n & S.BAIXO: lin = 0 if lin == Loja.LUTAR else (Loja.LUTAR if lin % 3 == 2 else lin + 1)
-	if n & S.CIMA: lin = 2 if lin == Loja.LUTAR else (Loja.LUTAR if lin % 3 == 0 else lin - 1)
+	var lado := int(lin >= 3 and lin != Loja.TROCAR)
+	var linha := 3 if lin >= Loja.LUTAR else lin % 3
+	if n & (S.ESQ | S.DIR): lado = 1 - lado
+	if n & S.BAIXO: linha = (linha + 1) % 4
+	if n & S.CIMA: linha = (linha + 3) % 4
+	lin = lado * 3 + linha if linha < 3 else (Loja.LUTAR if lado else Loja.TROCAR)
 	if lin != antes:
 		recado = 0
 		som.tocar("menu")
 	if not n & (S.PULO | S.TIRO[0]): return
 	if lin == Loja.LUTAR: _lutar_campeonato()
+	elif lin == Loja.TROCAR: _montar_robo(2)
 	elif camp.comprar(lin): som.tocar("pegou")
 	else:
 		recado = 50 if camp.preco(lin) >= 0 else 0
@@ -459,11 +477,12 @@ func _loja(n: int) -> void:
 
 func _lutar_campeonato() -> void:
 	_preparar(true)
-	montagem[0] = camp.montagem.duplicate()
+	montagem = [camp.montagem.duplicate(), camp.atual().montagem.duplicate()]
 	cor_robo = camp.atual().cor
 	robo = Robo.new(randi(), camp.atual().nivel)
 	camp.comecar_luta()
-	_abrir_garagem()
+	som.tocar("ok")
+	_comecar()
 
 func _voltar_do_premio() -> void:
 	som.tocar("ok")
@@ -917,6 +936,9 @@ func _comecar() -> void:
 	if camp:
 		camp.montagem = montagem[0].duplicate()
 		camp.salvar()
+	if montando:
+		_abrir_loja(Loja.LUTAR if montando == 2 else 0)
+		return
 	_abrir_luta(_fase_da_vez(), randi() & 0xffffff, Opcoes.v.perigos)
 
 ## Os perigos seguem a escolha de quem criou a sala
@@ -1165,10 +1187,10 @@ func _desenhar() -> void:
 			Loja.loja(topo, camp, lin, t, recado, _cor_txt(1))
 		GARAGEM:
 			_fundo(Fases.TABELA[camp.atual().fase if camp else fase % Fases.TABELA.size()].tema)
-			_txt("TROQUE ATÉ UMA PEÇA" if ajuste else "GARAGEM", 320, 14, Color("ffd24a"), 2)
-			_txt("ROUND %d     %d - %d" % [round_n, placar[0], placar[1]] if modo_treino == "" else "ESCOLHA O QUE QUER TESTAR", 320, 36)
+			_txt("TROQUE ATÉ UMA PEÇA" if ajuste else ("MONTE SEU ROBÔ" if montando else "GARAGEM"), 320, 14, Color("ffd24a"), 2)
+			_txt("DEPOIS VÊM AS MELHORIAS" if montando == 1 else "AS MELHORIAS COMPRADAS CONTINUAM" if montando else "ROUND %d     %d - %d" % [round_n, placar[0], placar[1]] if modo_treino == "" else "ESCOLHA O QUE QUER TESTAR", 320, 36)
 			for j in 2: _painel_garagem(j)
-			_txt("CIMA/BAIXO: PEÇA   LADOS: TROCAR   PULO: PRONTO   ESC: MENU", 320, 346, Color("8a8fa8"))
+			_txt("CIMA/BAIXO: PEÇA   LADOS: TROCAR   PULO: PRONTO   ESC: " + ("VOLTAR" if montando == 2 else "MENU"), 320, 346, Color("8a8fa8"))
 		LUTA when treino:
 			_desenhar_treino()
 			if _mirando(): _desenhar_mira()

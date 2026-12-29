@@ -146,7 +146,7 @@ func foto(nome: String) -> void:
 ## Decide a luta por fora: o que se testa aqui e o caminho entre as telas
 func lutar(ganha: bool) -> void:
 	for k in 2:
-		await aperta(S.PULO)
+		if k == 1: await aperta(S.PULO)   # so entre os rounds passa pela garagem
 		j.relogio = 1
 		await espera(4)
 		ok(j.estado == 3, "luta comecou")
@@ -167,7 +167,12 @@ func _telas() -> void:
 	ok(j.estado == 15 and j._opcoes_campeonato()[0] == "COMEÇAR", "menu abre o campeonato")
 	await foto("camp_lista")
 	await aperta(S.PULO)
-	ok(j.estado == 16 and j.camp.dinheiro == 1000 and Campeonato.existe(), "comecar abre a loja e ja salva")
+	ok(j.estado == 1 and j.montando == 1 and j.cursor[0] == 4 and Campeonato.existe(), "comecar abre a garagem no chassi e ja salva")
+	ok(j.montagem[1] == Campeonato.RIVAIS[0].montagem and j._nome(1) == "FERRUGEM", "garagem mostra o rival")
+	await foto("camp_garagem")
+	await aperta(S.DIR)
+	await aperta(S.PULO)
+	ok(j.estado == 16 and j.camp.dinheiro == 1000 and j.camp.montagem[4] == "tanque" and Campeonato.carregar().montagem[4] == "tanque", "da garagem vai para a loja com o robo escolhido")
 	await foto("camp_loja")
 	await aperta(S.PULO)
 	ok(j.camp.mel[0] == 1 and j.camp.dinheiro == 300, "compra na loja")
@@ -179,9 +184,25 @@ func _telas() -> void:
 	for k in 3: await aperta(S.BAIXO)
 	ok(j.lin == 6, "baixo chega em LUTAR")
 	await foto("camp_lutar")
+	await aperta(S.ESQ)
+	ok(j.lin == 7, "esquerda chega em TROCAR ROBO")
+	await foto("camp_trocar")
 	await aperta(S.PULO)
-	ok(j.estado == 1 and j.montagem[1] == Campeonato.RIVAIS[0].montagem and j._nome(1) == "FERRUGEM", "garagem mostra o rival")
-	await foto("camp_garagem")
+	ok(j.estado == 1 and j.montando == 2 and j.montagem[0][4] == "tanque", "trocar abre a garagem com o robo atual")
+	await foto("camp_garagem_troca")
+	await aperta(S.DIR)
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	j._input(esc)
+	await espera(2)
+	ok(j.estado == 16 and j.lin == 7 and j.camp.montagem[4] == "tanque", "esc volta para a loja sem trocar")
+	await aperta(S.PULO)
+	await aperta(S.DIR)
+	await aperta(S.PULO)
+	ok(j.estado == 16 and j.lin == 6 and j.camp.montagem[4] == "aranha" and j.camp.mel[0] == 1 and j.camp.dinheiro == 300, "troca o robo e guarda as melhorias")
+	await aperta(S.PULO)
+	ok(j.estado == 2 and j.sim.e.mechas[0].ch == "aranha" and j.montagem[1] == Campeonato.RIVAIS[0].montagem, "lutar vai direto para a luta")
 	await lutar(true)
 	ok(j.estado == 5 and j.camp.rival == 1 and j.camp.dinheiro == 3100 and j._nome(1) == "FERRUGEM", "vitoria paga: %d" % j.camp.dinheiro)
 	ok(j.fase_atual == Campeonato.RIVAIS[0].fase and j.sim.e.mechas[0].mel[0] == 1, "luta na fase do rival, com as melhorias")
@@ -190,6 +211,7 @@ func _telas() -> void:
 	ok(j.estado == 16, "do premio volta para a loja")
 	await foto("camp_loja2")
 	await aperta(S.CIMA)
+	await aperta(S.DIR)
 	await aperta(S.PULO)
 	await lutar(false)
 	ok(j.estado == 5 and j.camp.rival == 1 and j.camp.derrotas == 1, "derrota repete o rival")
@@ -202,6 +224,7 @@ func _telas() -> void:
 	await aperta(S.PULO)
 	for k in 2:
 		await aperta(S.CIMA)
+		await aperta(S.DIR)
 		await aperta(S.PULO)
 		await lutar(true)
 		if k == 0:
@@ -215,7 +238,7 @@ func _telas() -> void:
 	await aperta(S.PULO)
 	ok(j.apagar and j.camp.campeao(), "recomecar pede confirmacao")
 	await aperta(S.PULO)
-	ok(j.estado == 16 and j.camp.rival == 0 and j.camp.mel == [0, 0, 0, 0, 0, 0], "recomeca do zero")
+	ok(j.estado == 1 and j.montando == 1 and j.camp.rival == 0 and j.camp.mel == [0, 0, 0, 0, 0, 0], "recomeca do zero")
 	j._ir_menu()
 	await espera(3)
 	j._preparar(false)
